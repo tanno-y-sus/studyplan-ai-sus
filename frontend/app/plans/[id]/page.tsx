@@ -3,11 +3,11 @@
 // S06 プラン詳細・進捗（02-6 進捗管理・AI のリスケ）
 
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { AppShell } from "@/components/AppShell";
 import { MaterialCard } from "@/components/MaterialCard";
-import { Alert, Badge, Bar, Button, Card, Kpi, Legend, Spinner } from "@/components/ui";
+import { Alert, Badge, Bar, Button, Card, Kpi, Spinner } from "@/components/ui";
 import { api, fmtDate, TASK_LABEL, topicColor, type Plan, type ReschedulePreview, type Task, type TaskUpdateResult } from "@/lib/api";
 
 const TONE = { learn: "blue", review: "green", exercise: "purple", video: "purple", buffer: "gray" } as const;
@@ -132,10 +132,6 @@ function Detail({ plan, onTaskUpdated }: { plan: Plan; onTaskUpdated: (r: TaskUp
           <TaskTable plan={plan} today={p.today} onUpdated={onTaskUpdated} />
         </Card>
         <div className="flex min-w-0 flex-col gap-5 xl:flex-1">
-          <Card className="flex flex-col gap-3">
-            <h2 className="font-bold">計画と実績（累計時間）</h2>
-            <ProgressChart tasks={plan.tasks} today={p.today} />
-          </Card>
           <Card className="flex flex-col gap-2.5">
             <h2 className="font-bold">教材</h2>
             {plan.materials.map((m) => <MaterialCard key={m.id} m={m} />)}
@@ -240,41 +236,6 @@ function TaskTable({ plan, today, onUpdated }: { plan: Plan; today: string; onUp
         </table>
       </div>
     </div>
-  );
-}
-
-function ProgressChart({ tasks, today }: { tasks: Task[]; today: string }) {
-  const { plan, actual, max } = useMemo(() => {
-    const dates = [...new Set(tasks.map((t) => t.date))].sort();
-    let p = 0;
-    let a = 0;
-    const plan: number[] = [];
-    const actual: number[] = [];
-    for (const d of dates) {
-      for (const t of tasks.filter((x) => x.date === d && x.type !== "buffer")) {
-        p += t.planned_hours;
-        if (t.status === "done") a += t.actual_hours ?? t.planned_hours;
-      }
-      plan.push(p);
-      if (d <= today) actual.push(a);
-    }
-    return { plan, actual, max: Math.max(p, a, 1) };
-  }, [tasks, today]);
-  const W = 400;
-  const H = 220;
-  const pts = (arr: number[]) =>
-    arr.map((v, i) => `${(i / Math.max(1, plan.length - 1)) * W},${H - (v / max) * (H - 10)}`).join(" ");
-  return (
-    <>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-56 w-full border-b border-l border-slate-200" preserveAspectRatio="none">
-        <polyline points={pts(plan)} fill="none" stroke="#9CA3AF" strokeWidth={2} strokeDasharray="6 4" />
-        <polyline points={pts(actual)} fill="none" stroke="#2563EB" strokeWidth={3} />
-      </svg>
-      <div className="flex gap-4 text-xs text-slate-600">
-        <Legend color="bg-slate-400">計画</Legend>
-        <Legend color="bg-blue-600">実績</Legend>
-      </div>
-    </>
   );
 }
 
