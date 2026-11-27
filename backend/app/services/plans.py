@@ -32,6 +32,7 @@ from app.schemas import (
     TaskOut,
     TaskUpdate,
     TaskUpdateOut,
+    TimeSlot,
     TopicAllocation,
     TopicGoal,
 )
@@ -43,12 +44,19 @@ from app.services.skills import checklist_for, exam_areas_for, levels_from_check
 
 
 def availability(plan_or_data) -> AvailabilityOut:
-    days = available_dates(plan_or_data.start_date, plan_or_data.end_date, plan_or_data.excluded_weekdays)
-    total = count_all_days(plan_or_data.start_date, plan_or_data.end_date)
+    if hasattr(plan_or_data, "time_slots"):
+        # 新しい形式：time_slots から計算
+        time_slots = plan_or_data.time_slots
+        available_slots = [s for s in time_slots if s.status == "available"]
+        available_hours = len(available_slots) * 0.5
+    else:
+        # 旧形式（後方互換性）
+        days = available_dates(plan_or_data.start_date, plan_or_data.end_date, plan_or_data.excluded_weekdays)
+        available_hours = len(days) * plan_or_data.hours_per_day
+
     return AvailabilityOut(
-        available_days=len(days),
-        excluded_days=total - len(days),
-        max_hours=len(days) * plan_or_data.hours_per_day,
+        available_hours=available_hours,
+        total_hours=(plan_or_data.end_date - plan_or_data.start_date).days * 24 * 2,
     )
 
 
@@ -78,9 +86,20 @@ def _purpose_text(purpose: str, note: str | None) -> str:
 
 
 def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Plan:
-    dates = available_dates(data.start_date, data.end_date, data.excluded_weekdays)
-    if not dates:
-        raise ValueError("期間内に学習できる日がありません。期間や学習しない曜日を見直してください")
+    # time_slots から利用可能な日付リストを計算
+    available_dates_list: list[dt.date] = []
+    if hasattr(data, "time_slots") and data.time_slots:
+        available_dates_set = set()
+        for slot in data.time_slots:
+            if slot.status == "available":
+                available_dates_set.add(slot.date)
+        available_dates_list = sorted(list(available_dates_set))
+    else:
+        # 旧形式（後方互換性）
+        available_dates_list = available_dates(data.start_date, data.end_date, getattr(data, "excluded_weekdays", [5, 6]))
+
+    if not available_dates_list:
+        raise ValueError("期間内に学習できる時間帯がありません。スケジュールを見直してください")
 
     plan_topics: list[PlanTopic] = []
     goals: list[TopicGoal] = []
@@ -96,8 +115,8 @@ def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Pl
             # 資格試験：出題範囲を網羅する。レベルのチェックは使わない
             areas = exam_areas_for(db, topic, ai)
             exam_date = item.exam_date or data.end_date
-            if not any(d <= exam_date for d in dates):
-                raise ValueError(f"「{topic.name}」の試験日までに学習できる日がありません")
+            if not any(d <= exam_date for d in available_dates_list):
+                raise ValueError(f"「{topic.name}」の試験日までに学習できる時間帯がありません")
             if any(a.status != "approved" for a in areas):
                 notes.append(f"「{topic.name}」の出題範囲は AI が作った一覧です（育成担当の確認前）")
             current, target = 1, 5
@@ -150,12 +169,18 @@ def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Pl
         materials.extend(found)
         notes.extend(topic_notes)
 
+    # time_slots から平均1日あたりの学習時間を推定
+    available_dates_set = set(available_dates_list)
+    days_with_learning = len(available_dates_set)
+    total_available_slots = sum(1 for s in data.time_slots if s.status == "available")
+    hours_per_day = (total_available_slots * 0.5) / max(days_with_learning, 1) if days_with_learning > 0 else 2
+
     ctx = ScheduleContext(
         topics=goals,
         start_date=data.start_date,
         end_date=data.end_date,
-        hours_per_day=data.hours_per_day,
-        available_dates=dates,
+        hours_per_day=hours_per_day,
+        available_dates=available_dates_list,
         materials=[material_info(m, 0, 0) for m in materials],
     )
     result = generate_with_checks(ai, ctx)
@@ -164,8 +189,8 @@ def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Pl
         user_id=user.id,
         start_date=data.start_date,
         end_date=data.end_date,
-        hours_per_day=data.hours_per_day,
-        excluded_weekdays=data.excluded_weekdays,
+        hours_per_day=hours_per_day,
+        excluded_weekdays=[],  # 新形式では未使用
         status="proposed",
         warnings=list(notes),
     )

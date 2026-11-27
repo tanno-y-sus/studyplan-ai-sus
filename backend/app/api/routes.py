@@ -27,6 +27,7 @@ from app.schemas import (
     SkillItem,
     TaskUpdate,
     TaskUpdateOut,
+    TimeSlot,
     TopicSuggestion,
     UsageOut,
 )
@@ -148,18 +149,17 @@ def _area_out(a: TopicArea) -> ExamAreaOut:
 def availability(
     start_date: dt.date,
     end_date: dt.date,
-    hours_per_day: float,
-    excluded_weekdays: str = Query(default="5,6"),
     _: User = Depends(current_user),
 ):
     if end_date < start_date:
         raise HTTPException(status_code=422, detail="終了日は開始日より後にしてください")
-    excluded = [int(x) for x in excluded_weekdays.split(",") if x.strip()]
-    days = available_dates(start_date, end_date, excluded)
+
+    total_days = (end_date - start_date).days + 1
+    total_hours = total_days * 24 * 2  # 30分単位
+
     return AvailabilityOut(
-        available_days=len(days),
-        excluded_days=count_all_days(start_date, end_date) - len(days),
-        max_hours=len(days) * hours_per_day,
+        available_hours=0,
+        total_hours=total_hours,
     )
 
 

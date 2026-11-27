@@ -287,12 +287,18 @@ class TopicGoalIn(BaseModel):
         return self
 
 
+class TimeSlot(BaseModel):
+    date: dt.date
+    hour: int = Field(ge=0, le=23)
+    minute: int = Field(ge=0, le=30, multiple_of=30)
+    status: Literal["available", "unavailable", "working_hours"]
+
+
 class PlanCreate(BaseModel):
     topics: list[TopicGoalIn] = Field(min_length=1, max_length=5)
     start_date: dt.date
     end_date: dt.date
-    hours_per_day: float = Field(ge=0.5, le=8)
-    excluded_weekdays: list[int] = Field(default_factory=lambda: [5, 6])
+    time_slots: list[TimeSlot]
 
     @model_validator(mode="after")
     def _check(self) -> PlanCreate:
@@ -306,17 +312,19 @@ class PlanCreate(BaseModel):
                 raise ValueError(
                     f"「{t.topic}」の試験日はプランの期間内（開始日の翌日〜終了日）にしてください"
                 )
-        if any(w < 0 or w > 6 for w in self.excluded_weekdays):
-            raise ValueError("学習しない曜日の指定が正しくありません")
         if (self.end_date - self.start_date).days > 366:
             raise ValueError("期間は1年以内にしてください")
+        if not self.time_slots:
+            raise ValueError("時間スロットが指定されていません")
+        for slot in self.time_slots:
+            if not (self.start_date <= slot.date <= self.end_date):
+                raise ValueError(f"時間スロットの日付がプランの期間内に収まっていません")
         return self
 
 
 class AvailabilityOut(BaseModel):
-    available_days: int
-    excluded_days: int
-    max_hours: float
+    available_hours: float
+    total_hours: float
 
 
 class TaskOut(BaseModel):
