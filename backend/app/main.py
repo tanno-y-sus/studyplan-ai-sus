@@ -76,3 +76,19 @@ app.include_router(router, prefix="/api")
 async def ai_unavailable(_: Request, exc: AIUnavailable) -> JSONResponse:
     """Gemini を使えないとき（キー・無料枠・通信・障害）は 503 で理由を返す。デモ AI には切り替えない。"""
     return JSONResponse(status_code=503, content={"detail": {"message": str(exc), "suggestions": []}})
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(_: Request, exc: Exception) -> JSONResponse:
+    """想定外のエラー：ログに詳細を残し、画面には調べ方を返す（「エラー（500）」だけにしない）。"""
+    logging.getLogger("uvicorn.error").exception("想定外のエラー: %s", exc)
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": {
+                "message": "サーバーで想定外のエラーが起きました。もう一度お試しください。"
+                "続く場合はバックエンドのログ（Docker なら docker compose logs backend）を確認してください",
+                "suggestions": [],
+            }
+        },
+    )
