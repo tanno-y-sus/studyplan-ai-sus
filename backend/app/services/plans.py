@@ -32,11 +32,10 @@ from app.schemas import (
     TaskOut,
     TaskUpdate,
     TaskUpdateOut,
-    TimeSlot,
     TopicAllocation,
     TopicGoal,
 )
-from app.services.calendar import available_dates, count_all_days
+from app.services.calendar import available_dates
 from app.services.materials import materials_for_topic
 from app.services.normalize import resolve_topic
 from app.services.schedule import generate_with_checks, reschedule_with_checks

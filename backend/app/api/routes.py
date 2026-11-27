@@ -27,13 +27,11 @@ from app.schemas import (
     SkillItem,
     TaskUpdate,
     TaskUpdateOut,
-    TimeSlot,
     TopicSuggestion,
     UsageOut,
 )
 from app.search.router import search_status
 from app.services import plans as plan_service
-from app.services.calendar import available_dates, count_all_days
 from app.services.normalize import TopicError, resolve_topic
 from app.services.skills import PURPOSE_LEVELS, checklist_for, exam_areas_for
 from app.services.usage import latest_usage, period_key

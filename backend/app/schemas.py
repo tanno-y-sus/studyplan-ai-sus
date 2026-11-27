@@ -318,7 +318,7 @@ class PlanCreate(BaseModel):
             raise ValueError("時間スロットが指定されていません")
         for slot in self.time_slots:
             if not (self.start_date <= slot.date <= self.end_date):
-                raise ValueError(f"時間スロットの日付がプランの期間内に収まっていません")
+                raise ValueError("時間スロットの日付がプランの期間内に収まっていません")
         return self
 
 
