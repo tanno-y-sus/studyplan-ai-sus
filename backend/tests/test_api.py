@@ -183,3 +183,18 @@ def test_time_slots_without_available_is_rejected(client):
     assert r.status_code == 422 and "学習できる時間帯" in r.json()["detail"]["message"]
     outside = [{"date": "2027-03-01", "hour": 9, "minute": 0, "status": "available"}]
     assert client.post("/api/plans", json=plan_body(time_slots=outside), headers=MEMBER).status_code == 422
+
+
+def test_calendar_marks_weekends_and_holidays(client):
+    assert client.get("/api/calendar?start_date=2026-12-28&end_date=2027-01-12").status_code == 401
+    days = client.get("/api/calendar?start_date=2026-12-28&end_date=2027-01-12", headers=MEMBER).json()
+    by = {d["date"]: d for d in days}
+    assert len(days) == 16
+    assert by["2026-12-28"]["workday"] is True  # 月曜
+    assert by["2026-12-29"]["workday"] is False and by["2026-12-29"]["holiday"] == "年末年始"
+    assert by["2027-01-09"]["workday"] is False and by["2027-01-09"]["holiday"] is None  # 土曜
+    assert by["2027-01-11"]["workday"] is False and by["2027-01-11"]["holiday"] == "成人の日"
+    assert (
+        client.get("/api/calendar?start_date=2027-01-12&end_date=2027-01-01", headers=MEMBER).status_code
+        == 422
+    )

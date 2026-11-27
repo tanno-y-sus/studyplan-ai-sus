@@ -344,6 +344,12 @@ class PlanCreate(BaseModel):
         return dict(sorted(out.items()))
 
 
+class CalendarDay(BaseModel):
+    date: dt.date
+    workday: bool  # 会社の営業日（土日・祝日・年末年始以外）
+    holiday: str | None = None  # 祝日名・年末年始
+
+
 class AvailabilityOut(BaseModel):
     available_days: int  # 学習できる時間帯がある日の数
     excluded_days: int  # 期間内で学習しない日の数

@@ -3,28 +3,23 @@
 // S03 プラン作成フォーム（02-1 入力・単元正規化 / 02-2 スキル判定）
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AIStatusNote } from "@/components/AIStatusNote";
 import { AppShell } from "@/components/AppShell";
 import { Alert, Badge, Button, Card, Spinner } from "@/components/ui";
-import { ScheduleTimesheetForm } from "@/components/ScheduleTimesheetForm";
+import {
+  learnableSlots,
+  ScheduleTimesheetForm,
+  type ScheduleValue,
+  type WorkCalendarDay,
+} from "@/components/ScheduleTimesheetForm";
 import { api, ApiError, type ExamArea, type Plan } from "@/lib/api";
 
 interface Suggestion {
   name: string;
   category: string;
   in_catalog: boolean;
-}
-interface Availability {
-  available_hours: number;
-  total_hours: number;
-}
-interface TimeSlot {
-  date: string;
-  hour: number;
-  minute: number;
-  status: "available" | "unavailable" | "working_hours";
 }
 interface SkillItem {
   text: string;
@@ -109,19 +104,21 @@ function NewPlanForm() {
   const [nextKey, setNextKey] = useState(1);
   const [start, setStart] = useState(isoAfter(1));
   const [end, setEnd] = useState(isoAfter(29));
-  const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
-  const [avail, setAvail] = useState<Availability | null>(null);
+  const [schedule, setSchedule] = useState<ScheduleValue>({ busy: [], extraDays: [] });
+  const [calendar, setCalendar] = useState<WorkCalendarDay[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
+  // 営業日・祝日（土日・祝日・年末年始は灰色の「休み」）
   useEffect(() => {
-    const inPeriod = timeSlots.filter((s) => s.date >= start && s.date <= end);
-    if (!start || !end || end < start || !inPeriod.length) return setAvail(null);
-    const availableSlots = inPeriod.filter((s) => s.status === "available");
-    const availableHours = availableSlots.length * 0.5;
-    const totalHours = inPeriod.length * 0.5;
-    setAvail({ available_hours: availableHours, total_hours: totalHours });
-  }, [start, end, timeSlots]);
+    if (!start || !end || end < start) return setCalendar([]);
+    api<WorkCalendarDay[]>(`/calendar?start_date=${start}&end_date=${end}`)
+      .then(setCalendar)
+      .catch(() => setCalendar([]));
+  }, [start, end]);
+  const slots = useMemo(() => learnableSlots(calendar, schedule), [calendar, schedule]);
+  const learnHours = slots.length / 2;
+  const learnDays = new Set(slots.map((s) => s.date)).size;
 
   const update = (key: number, patch: Partial<TopicDraft>) =>
     setTopics((list) => list.map((t) => (t.key === key ? { ...t, ...patch } : t)));
@@ -170,8 +167,8 @@ function NewPlanForm() {
           })),
           start_date: start,
           end_date: end,
-          // 期間を変えたあとに残った枠は送らない（サーバーは期間外の枠をエラーにする）
-          time_slots: timeSlots.filter((s) => s.date >= start && s.date <= end),
+          // 学習できる30分枠（営業日の 9:00〜18:00 から予定ありを除いたもの）
+          time_slots: slots.map((s) => ({ ...s, status: "available" })),
         }),
       });
       router.push(`/plans/${plan.id}/proposal`);
@@ -215,22 +212,22 @@ function NewPlanForm() {
 
       <div className="flex w-full flex-col gap-5 lg:w-[700px] lg:shrink-0">
         <Card className="flex flex-col gap-3.5">
-          <h2 className="font-bold">スケジュール設定</h2>
+          <h2 className="font-bold">期間と学習できる時間帯</h2>
           <div className="flex gap-3">
             <DateField label="開始日" value={start} onChange={setStart} />
             <DateField label="終了日" value={end} onChange={setEnd} />
           </div>
-          {start && end && end >= start && (
-            <ScheduleTimesheetForm startDate={start} endDate={end} value={timeSlots} onChange={setTimeSlots} />
+          {start && end && end >= start && calendar.length > 0 && (
+            <ScheduleTimesheetForm startDate={start} endDate={end} days={calendar} value={schedule} onChange={setSchedule} />
           )}
         </Card>
 
         <div className="flex flex-col gap-2 rounded-xl bg-slate-900 p-5 text-white">
           <span className="text-xs text-slate-400">学習できる時間（最大）</span>
-          <span className="text-4xl font-bold">{avail ? `${avail.available_hours} h` : "—"}</span>
-          {avail && (
+          <span className="text-4xl font-bold">{calendar.length ? `${learnHours} h` : "—"}</span>
+          {calendar.length > 0 && (
             <span className="text-xs text-slate-300">
-              設定した利用可能時間帯 {avail.available_hours}h（全スロット {avail.total_hours}h）
+              学習できる日 {learnDays} 日（平日 9:00〜18:00 から予定ありを除いた時間。土日・祝日・年末年始は休み）
             </span>
           )}
           <span className="text-xs text-slate-300">
@@ -245,7 +242,7 @@ function NewPlanForm() {
         {submitting ? (
           <Spinner label="AI が教材を探し、スケジュールを作っています…" />
         ) : (
-          <Button className="h-12 text-[15px]" disabled={!ready || !avail?.available_hours} onClick={submit}>
+          <Button className="h-12 text-[15px]" disabled={!ready || learnHours === 0} onClick={submit}>
             AI に教材とスケジュールを提案してもらう
           </Button>
         )}
