@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import datetime as dt
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -12,6 +14,7 @@ from app.db import get_db
 from app.models import ApiUsage, Material, Plan, Task, Topic, TopicAlias, TopicArea, User
 from app.schemas import (
     AIStatusOut,
+    CalendarDay,
     ChecklistOut,
     ExamAreaOut,
     ExamAreasUpdate,
@@ -29,6 +32,7 @@ from app.schemas import (
 )
 from app.search.router import search_status
 from app.services import plans as plan_service
+from app.services.calendar import day_info
 from app.services.normalize import TopicError, resolve_topic
 from app.services.skills import PURPOSE_LEVELS, checklist_for, exam_areas_for
 from app.services.usage import latest_usage, period_key
@@ -90,6 +94,22 @@ def suggest_topics(
         )
         for t in topics
     ]
+
+
+@router.get("/calendar", response_model=list[CalendarDay])
+def calendar(start_date: dt.date, end_date: dt.date, _: User = Depends(current_user)):
+    """S03 の時間帯の表：営業日（9:00〜18:00 が初期値で学習できる）と休み（灰色）の区別。"""
+    if end_date < start_date:
+        raise HTTPException(status_code=422, detail="終了日は開始日より後にしてください")
+    if (end_date - start_date).days > 366:
+        raise HTTPException(status_code=422, detail="期間は1年以内にしてください")
+    out = []
+    d = start_date
+    while d <= end_date:
+        workday, holiday = day_info(d)
+        out.append(CalendarDay(date=d, workday=workday, holiday=holiday))
+        d += dt.timedelta(days=1)
+    return out
 
 
 @router.get("/topics/checklist", response_model=ChecklistOut)

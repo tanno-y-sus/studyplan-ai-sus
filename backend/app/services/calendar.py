@@ -24,5 +24,17 @@ def _is_year_end(d: dt.date) -> bool:
     return (d.month == 12 and d.day >= 29) or (d.month == 1 and d.day <= 3)
 
 
+def day_info(d: dt.date) -> tuple[bool, str | None]:
+    """（会社の営業日か, 休みの理由）。土日・祝日・年末年始は休み。S03 の時間帯の表で使う。"""
+    if _is_year_end(d):
+        return False, "年末年始"
+    name = jpholiday.is_holiday_name(d)
+    if name:
+        return False, name
+    if d.weekday() >= 5:
+        return False, None
+    return True, None
+
+
 def count_all_days(start: dt.date, end: dt.date) -> int:
     return (end - start).days + 1
