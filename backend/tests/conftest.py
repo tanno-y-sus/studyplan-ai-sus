@@ -32,12 +32,20 @@ def register(client: TestClient, name: str, email: str, password: str = PASSWORD
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
+# TEST_DATABASE_URL を指定すると、そのデータベース（例：PostgreSQL）でテストする。
+# SQLite は文字数の上限を無視するので、Docker と同じ PostgreSQL でも CI で確かめる
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+
+
 @pytest.fixture()
 def db_session(tmp_path):
-    engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
+    engine = make_engine(TEST_DATABASE_URL or f"sqlite:///{tmp_path / 'test.db'}")
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     yield Session
+    if TEST_DATABASE_URL:
+        Base.metadata.drop_all(engine)
     engine.dispose()
 
 

@@ -205,7 +205,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
         suggestions = detail.suggestions ?? [];
       } else if (Array.isArray(detail)) message = detail.map((d: { msg: string }) => d.msg).join(" / ");
     } catch {
-      /* 本文が JSON でない */
+      // 本文が JSON でない＝バックエンドまで届かなかった（中継の待ち時間切れ・サーバー停止など）
+      if (res.status >= 500) {
+        message =
+          `サーバーにつながらないか、応答に時間がかかりすぎました（${res.status}）。` +
+          "少し待ってからもう一度お試しください。プランの作成中だった場合は、先にマイプランに提案ができていないか確認してください";
+      }
     }
     throw new ApiError(message, res.status, suggestions);
   }

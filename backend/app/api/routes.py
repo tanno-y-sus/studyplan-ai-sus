@@ -80,14 +80,13 @@ def suggest_topics(
     _: User = Depends(current_user),
 ):
     key = f"%{q.strip().lower()}%"
-    topics = db.scalars(
-        select(Topic)
+    # 一致する単元の id を先に絞る（PostgreSQL は JSON 列を含む行に DISTINCT を使えないため）
+    matched = (
+        select(Topic.id)
         .outerjoin(TopicAlias)
         .where((func.lower(Topic.name).like(key)) | (func.lower(TopicAlias.alias).like(key)))
-        .distinct()
-        .order_by(Topic.name)
-        .limit(8)
-    ).all()
+    )
+    topics = db.scalars(select(Topic).where(Topic.id.in_(matched)).order_by(Topic.name).limit(8)).all()
     return [
         TopicSuggestion(
             name=t.name, category=t.category, in_catalog=any(m.status == "approved" for m in t.materials)

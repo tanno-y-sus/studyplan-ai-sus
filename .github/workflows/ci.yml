@@ -11,6 +11,21 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      # Docker と同じ PostgreSQL でもテストする（SQLite は文字数の上限などを確認しないため）
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: studyplan
+          POSTGRES_PASSWORD: studyplan
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U studyplan"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,7 +34,12 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: ruff format --check .
-      - run: pytest -q
+      - name: pytest（SQLite）
+        run: pytest -q
+      - name: pytest（PostgreSQL）
+        run: pytest -q
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://studyplan:studyplan@localhost:5432/test
 
   frontend:
     runs-on: ubuntu-latest
