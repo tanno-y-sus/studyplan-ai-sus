@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import datetime as dt
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -14,7 +12,6 @@ from app.db import get_db
 from app.models import ApiUsage, Material, Plan, Task, Topic, TopicAlias, TopicArea, User
 from app.schemas import (
     AIStatusOut,
-    AvailabilityOut,
     ChecklistOut,
     ExamAreaOut,
     ExamAreasUpdate,
@@ -32,7 +29,6 @@ from app.schemas import (
 )
 from app.search.router import search_status
 from app.services import plans as plan_service
-from app.services.calendar import available_dates, count_all_days
 from app.services.normalize import TopicError, resolve_topic
 from app.services.skills import PURPOSE_LEVELS, checklist_for, exam_areas_for
 from app.services.usage import latest_usage, period_key
@@ -141,25 +137,6 @@ def topic_checklist(
 def _area_out(a: TopicArea) -> ExamAreaOut:
     return ExamAreaOut(
         name=a.name, description=a.description, weight=a.weight, est_hours=a.est_hours, status=a.status
-    )
-
-
-@router.get("/availability", response_model=AvailabilityOut)
-def availability(
-    start_date: dt.date,
-    end_date: dt.date,
-    hours_per_day: float,
-    excluded_weekdays: str = Query(default="5,6"),
-    _: User = Depends(current_user),
-):
-    if end_date < start_date:
-        raise HTTPException(status_code=422, detail="終了日は開始日より後にしてください")
-    excluded = [int(x) for x in excluded_weekdays.split(",") if x.strip()]
-    days = available_dates(start_date, end_date, excluded)
-    return AvailabilityOut(
-        available_days=len(days),
-        excluded_days=count_all_days(start_date, end_date) - len(days),
-        max_hours=len(days) * hours_per_day,
     )
 
 

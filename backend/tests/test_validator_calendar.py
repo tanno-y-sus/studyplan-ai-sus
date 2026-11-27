@@ -76,3 +76,19 @@ def test_reference_time_extraction():
     assert extract_hours("記載なし") is None
     assert video_hours(58) == 1.5
     assert parse_iso8601_duration("PT1H2M30S") == 62.5
+
+
+def test_validator_uses_hours_of_each_day():
+    """時間帯入力：日によって学習できる時間が違う。その日の時間を超えたら問題にする。"""
+    avail = [D(2026, 12, 1), D(2026, 12, 2)]
+    daily = {D(2026, 12, 1): 1.0, D(2026, 12, 2): 4.0}
+    ok = [day(D(2026, 12, 1), 1), day(D(2026, 12, 2), 2, 2)]
+    assert (
+        validate_days(ok, start=avail[0], end=avail[1], available=avail, hours_per_day=4, daily_hours=daily)
+        == []
+    )
+    ng = [day(D(2026, 12, 1), 2), day(D(2026, 12, 2), 1)]
+    issues = validate_days(
+        ng, start=avail[0], end=avail[1], available=avail, hours_per_day=4, daily_hours=daily
+    )
+    assert any("2026-12-01" in i and "1日の上限 1 時間" in i for i in issues)

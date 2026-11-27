@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { AIStatusNote } from "@/components/AIStatusNote";
 import { AppShell } from "@/components/AppShell";
 import { Alert, Badge, Button, Card, Spinner } from "@/components/ui";
+import { ScheduleTimesheetForm } from "@/components/ScheduleTimesheetForm";
 import { api, ApiError, type ExamArea, type Plan } from "@/lib/api";
 
 interface Suggestion {
@@ -16,9 +17,14 @@ interface Suggestion {
   in_catalog: boolean;
 }
 interface Availability {
-  available_days: number;
-  excluded_days: number;
-  max_hours: number;
+  available_hours: number;
+  total_hours: number;
+}
+interface TimeSlot {
+  date: string;
+  hour: number;
+  minute: number;
+  status: "available" | "unavailable" | "working_hours";
 }
 interface SkillItem {
   text: string;
@@ -44,7 +50,6 @@ const PURPOSES: { value: Purpose; label: string }[] = [
   { value: "other", label: "その他" },
 ];
 const MAX_TOPICS = 5;
-const WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"];
 
 /** 単元1つ分の入力 */
 interface TopicDraft {
@@ -104,20 +109,19 @@ function NewPlanForm() {
   const [nextKey, setNextKey] = useState(1);
   const [start, setStart] = useState(isoAfter(1));
   const [end, setEnd] = useState(isoAfter(29));
-  const [hpd, setHpd] = useState(2);
-  const [excluded, setExcluded] = useState<number[]>([5, 6]);
+  const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
   const [avail, setAvail] = useState<Availability | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
-    if (!start || !end || end < start) return setAvail(null);
-    api<Availability>(
-      `/availability?start_date=${start}&end_date=${end}&hours_per_day=${hpd}&excluded_weekdays=${excluded.join(",")}`,
-    )
-      .then(setAvail)
-      .catch(() => setAvail(null));
-  }, [start, end, hpd, excluded]);
+    const inPeriod = timeSlots.filter((s) => s.date >= start && s.date <= end);
+    if (!start || !end || end < start || !inPeriod.length) return setAvail(null);
+    const availableSlots = inPeriod.filter((s) => s.status === "available");
+    const availableHours = availableSlots.length * 0.5;
+    const totalHours = inPeriod.length * 0.5;
+    setAvail({ available_hours: availableHours, total_hours: totalHours });
+  }, [start, end, timeSlots]);
 
   const update = (key: number, patch: Partial<TopicDraft>) =>
     setTopics((list) => list.map((t) => (t.key === key ? { ...t, ...patch } : t)));
@@ -166,8 +170,8 @@ function NewPlanForm() {
           })),
           start_date: start,
           end_date: end,
-          hours_per_day: hpd,
-          excluded_weekdays: excluded,
+          // 期間を変えたあとに残った枠は送らない（サーバーは期間外の枠をエラーにする）
+          time_slots: timeSlots.filter((s) => s.date >= start && s.date <= end),
         }),
       });
       router.push(`/plans/${plan.id}/proposal`);
@@ -209,52 +213,24 @@ function NewPlanForm() {
         )}
       </div>
 
-      <div className="flex w-full flex-col gap-5 lg:w-[400px] lg:shrink-0">
+      <div className="flex w-full flex-col gap-5 lg:w-[700px] lg:shrink-0">
         <Card className="flex flex-col gap-3.5">
-          <h2 className="font-bold">期間と学習時間</h2>
+          <h2 className="font-bold">スケジュール設定</h2>
           <div className="flex gap-3">
             <DateField label="開始日" value={start} onChange={setStart} />
             <DateField label="終了日" value={end} onChange={setEnd} />
           </div>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-bold">1日に確保できる時間</span>
-            <select
-              value={hpd}
-              onChange={(e) => setHpd(Number(e.target.value))}
-              className="h-11 rounded-lg border border-slate-300 px-3 text-sm"
-            >
-              {[0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8].map((h) => (
-                <option key={h} value={h}>{h} 時間</option>
-              ))}
-            </select>
-          </label>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-bold">学習しない曜日</span>
-            <div className="flex flex-wrap gap-2">
-              {WEEKDAYS.map((w, i) => {
-                const on = excluded.includes(i);
-                return (
-                  <button
-                    key={w}
-                    type="button"
-                    onClick={() => setExcluded(on ? excluded.filter((x) => x !== i) : [...excluded, i])}
-                    className={`h-8 w-9 rounded-full text-xs font-bold ${on ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}
-                  >
-                    {w}{on ? "×" : ""}
-                  </button>
-                );
-              })}
-            </div>
-            <span className="text-xs text-slate-500">祝日・年末年始（12/29〜1/3）は自動で除外します</span>
-          </div>
+          {start && end && end >= start && (
+            <ScheduleTimesheetForm startDate={start} endDate={end} value={timeSlots} onChange={setTimeSlots} />
+          )}
         </Card>
 
         <div className="flex flex-col gap-2 rounded-xl bg-slate-900 p-5 text-white">
           <span className="text-xs text-slate-400">学習できる時間（最大）</span>
-          <span className="text-4xl font-bold">{avail ? `${avail.max_hours} h` : "—"}</span>
+          <span className="text-4xl font-bold">{avail ? `${avail.available_hours} h` : "—"}</span>
           {avail && (
             <span className="text-xs text-slate-300">
-              学習できる日 {avail.available_days} 日 × {hpd}h（祝日・休みなど {avail.excluded_days} 日を除外）
+              設定した利用可能時間帯 {avail.available_hours}h（全スロット {avail.total_hours}h）
             </span>
           )}
           <span className="text-xs text-slate-300">
@@ -269,7 +245,7 @@ function NewPlanForm() {
         {submitting ? (
           <Spinner label="AI が教材を探し、スケジュールを作っています…" />
         ) : (
-          <Button className="h-12 text-[15px]" disabled={!ready || !avail?.available_days} onClick={submit}>
+          <Button className="h-12 text-[15px]" disabled={!ready || !avail?.available_hours} onClick={submit}>
             AI に教材とスケジュールを提案してもらう
           </Button>
         )}

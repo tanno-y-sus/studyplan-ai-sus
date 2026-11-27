@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from app.schemas import AIDay
@@ -32,6 +32,7 @@ def validate_days(
     end: dt.date,
     available: Iterable[dt.date],
     hours_per_day: float,
+    daily_hours: Mapping[dt.date, float] | None = None,
     required_material_ids: Iterable[int] = (),
     exam_rules: Iterable[ExamRule] = (),
 ) -> list[str]:
@@ -59,13 +60,17 @@ def validate_days(
             day_total += task.hours
             if task.material_id is not None:
                 used_materials.add(task.material_id)
-        if day_total > hours_per_day + EPS:
+        limit = daily_hours.get(day.date, 0.0) if daily_hours else hours_per_day
+        if day_total > limit + EPS:
             issues.append(
-                f"{day.date} の合計が {day_total:g} 時間で、1日の上限 {hours_per_day:g} 時間を超えています"
+                f"{day.date} の合計が {day_total:g} 時間で、1日の上限 {limit:g} 時間（この日に学習できる時間）を超えています"
             )
         total += day_total
 
-    max_total = len(available_set) * hours_per_day
+    if daily_hours:
+        max_total = sum(h for d, h in daily_hours.items() if d in available_set)
+    else:
+        max_total = len(available_set) * hours_per_day
     if total > max_total + EPS:
         issues.append(f"全体の合計が {total:g} 時間で、学習できる時間 {max_total:g} 時間を超えています")
 

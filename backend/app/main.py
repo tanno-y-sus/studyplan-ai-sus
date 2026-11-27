@@ -32,6 +32,8 @@ def check_database(eng=engine) -> None:
         old = True  # 1つのプランに単元が1つだった版
     if "plan_topics" in tables and "kind" not in {c["name"] for c in insp.get_columns("plan_topics")}:
         old = True  # 資格試験に対応する前の版
+    if "plans" in tables and "daily_hours" not in {c["name"] for c in insp.get_columns("plans")}:
+        old = True  # 学習できる時間を時間帯で入れる前の版
     if old:
         raise OldDatabaseError(
             "以前の版のデータベースです（データの形が変わりました）。"

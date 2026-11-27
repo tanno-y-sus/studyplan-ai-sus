@@ -231,13 +231,13 @@ class DemoAI:
 
     # ------------------------------------------------------------------ スケジュール作成
     def generate_schedule(self, ctx: ScheduleContext) -> AISchedule:
-        cap_q = int(round(ctx.hours_per_day * Q))
-        capacity = cap_q * len(ctx.available_dates)
+        caps = {d: int(round(ctx.hours_on(d) * Q)) for d in ctx.available_dates}
+        capacity = sum(caps.values())
         buffer_target = _round_q(capacity * 0.10)
         review_target = _round_q(capacity * 0.07)
         learn_budget = capacity - buffer_target - review_target
 
-        items, dropped, times = self._items(ctx, cap_q)
+        items, dropped, times = self._items(ctx, caps)
 
         # 時間が足りなければ、目標レベルに遠い節から後回しにする（教材ごとに最低1つは残す）
         total = sum(i.quarters for i in items)
@@ -266,9 +266,9 @@ class DemoAI:
                 it.quarters = max(1, int(it.quarters * ratio))
             dropped.append(AIDropped(title="各教材の学習時間", reason=f"期間が短いため約{ratio:.0%}に圧縮"))
 
-        days, review_used = self._pack(items, ctx.available_dates, cap_q, review_target)
+        days, review_used = self._pack(items, ctx.available_dates, caps, review_target)
         learn_used = sum(it.quarters for it in items)
-        buffer_used = self._fill_buffer(days, cap_q, buffer_target)
+        buffer_used = self._fill_buffer(days, caps, buffer_target)
 
         focus_item = max(items, key=lambda it: it.quarters) if items else None
         titles = {m.material_id: m.title for m in ctx.materials}
@@ -315,13 +315,12 @@ class DemoAI:
         )
 
     def _exam_items(
-        self, ctx: ScheduleContext, goal, cap_q: int, used_q: int
+        self, ctx: ScheduleContext, goal, caps: dict[dt.date, int], used_q: int
     ) -> tuple[list[_Item], list[AIMaterialTime]]:
         """資格試験：全分野を比重で配分し、最後に過去問演習と模擬試験。試験日までに収まる量にする。"""
         deadline = goal.exam_date or ctx.end_date
         ms = [m for m in ctx.materials if m.topic == goal.topic]
-        days_before = sum(1 for d in ctx.available_dates if d <= deadline)
-        budget = int(days_before * cap_q * 0.8) - used_q  # 復習の分の余裕を残す
+        budget = int(sum(q for d, q in caps.items() if d <= deadline) * 0.8) - used_q  # 復習の分の余裕を残す
         videos = [m for m in ms if m.type == "video"]
         practice_m = next((m for m in ms if m.type == "exercise"), None)
         main = next((m for m in ms if m.type in ("official_doc", "official_learning")), None) or next(
@@ -400,7 +399,7 @@ class DemoAI:
         return items, times
 
     def _items(
-        self, ctx: ScheduleContext, cap_q: int = 8
+        self, ctx: ScheduleContext, caps: dict[dt.date, int]
     ) -> tuple[list[_Item], list[AIDropped], list[AIMaterialTime]]:
         priority = {
             "video": 0,
@@ -416,7 +415,7 @@ class DemoAI:
         # 資格試験は試験日の早い順に先に入れる（試験日までに終わらせるため）
         exams = sorted((g for g in ctx.topics if g.kind == "exam"), key=lambda g: g.exam_date or ctx.end_date)
         for g in exams:
-            exam_items, exam_times = self._exam_items(ctx, g, cap_q, sum(i.quarters for i in items))
+            exam_items, exam_times = self._exam_items(ctx, g, caps, sum(i.quarters for i in items))
             items.extend(exam_items)
             times.extend(exam_times)
         exam_topics = {g.topic for g in exams}
@@ -472,9 +471,9 @@ class DemoAI:
             )
         return items, dropped, times
 
-    def _pack(self, items: list[_Item], dates: list[dt.date], cap_q: int, review_target: int):
+    def _pack(self, items: list[_Item], dates: list[dt.date], caps: dict[dt.date, int], review_target: int):
         days: list[tuple[dt.date, list[AITask]]] = [(d, []) for d in dates]
-        free = [cap_q] * len(dates)
+        free = [caps.get(d, 0) for d in dates]
         reviews: list[
             tuple[int, str, int, dt.date | None]
         ] = []  # (復習する日の番号, タイトル, 教材ID, 締め切り)
@@ -507,18 +506,18 @@ class DemoAI:
                     )
                     free[di] -= take
                     remaining -= take
-                if free[di] == 0:
+                if free[di] <= 0:
                     di += 1
             if it.reviewable:
                 reviews.append((di + 2, it.title, it.material_id, it.deadline))
         return days, review_used
 
-    def _fill_buffer(self, days, cap_q: int, buffer_target: int) -> int:
+    def _fill_buffer(self, days, caps: dict[dt.date, int], buffer_target: int) -> int:
         used = 0
-        for _d, tasks in reversed(days):
+        for d, tasks in reversed(days):
             if used >= buffer_target:
                 break
-            free = cap_q - int(round(sum(t.hours for t in tasks) * Q))
+            free = caps.get(d, 0) - int(round(sum(t.hours for t in tasks) * Q))
             take = min(free, buffer_target - used)
             if take > 0:
                 tasks.append(AITask(type="buffer", title="予備（遅れの調整・振り返り）", hours=take / Q))
@@ -527,9 +526,9 @@ class DemoAI:
 
     # ------------------------------------------------------------------ リスケ
     def reschedule(self, ctx: RescheduleContext) -> AIReschedule:
-        cap_q = int(round(ctx.hours_per_day * Q))
         dates = [d for d in ctx.available_dates if d >= ctx.today]
-        free = [cap_q] * len(dates)
+        free = [int(round(ctx.hours_on(d) * Q)) for d in dates]
+        capacity = sum(free)
         days: list[tuple[dt.date, list[AITask]]] = [(d, []) for d in dates]
         dropped: list[AIDropped] = []
         # 日をまたいで分割されていた同じタスクは1つにまとめてから詰め直す
@@ -562,7 +561,7 @@ class DemoAI:
                     )
                     free[di] -= take
                     remaining -= take
-                if free[di] == 0:
+                if free[di] <= 0:
                     di += 1
             if remaining > 0:
                 reason = (
@@ -572,7 +571,6 @@ class DemoAI:
                 )
                 dropped.append(AIDropped(title=t.title, reason=reason))
         pending_q = sum(_round_q(t.hours * Q) for t in pending)
-        capacity = cap_q * len(dates)
         if dropped:
             advice = "残りの期間に収まらないタスクがあります。1日の学習時間を増やすか、終了日を延ばすことを検討してください"
         elif pending_q > capacity * 0.9:

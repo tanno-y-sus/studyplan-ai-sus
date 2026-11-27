@@ -62,6 +62,7 @@ def generate_with_checks(
             end=ctx.end_date,
             available=ctx.available_dates,
             hours_per_day=ctx.hours_per_day,
+            daily_hours=ctx.daily_hours or None,
             required_material_ids=required,
             exam_rules=rules,
         )
@@ -94,7 +95,12 @@ def reschedule_with_checks(
             ctx = ctx.model_copy(update={"feedback": [str(e)]})
             continue
         issues = validate_days(
-            plan.days, start=ctx.today, end=ctx.end_date, available=available, hours_per_day=ctx.hours_per_day
+            plan.days,
+            start=ctx.today,
+            end=ctx.end_date,
+            available=available,
+            hours_per_day=ctx.hours_per_day,
+            daily_hours=ctx.daily_hours or None,
         )
         issues += _deadline_issues(plan.days, ctx)
         last = RescheduleResult(plan=plan, issues=issues, retries=attempt)

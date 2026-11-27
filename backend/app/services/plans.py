@@ -35,20 +35,24 @@ from app.schemas import (
     TopicAllocation,
     TopicGoal,
 )
-from app.services.calendar import available_dates, count_all_days
+from app.services.calendar import count_all_days
 from app.services.materials import materials_for_topic
 from app.services.normalize import resolve_topic
 from app.services.schedule import generate_with_checks, reschedule_with_checks
 from app.services.skills import checklist_for, exam_areas_for, levels_from_checks
 
 
-def availability(plan_or_data) -> AvailabilityOut:
-    days = available_dates(plan_or_data.start_date, plan_or_data.end_date, plan_or_data.excluded_weekdays)
-    total = count_all_days(plan_or_data.start_date, plan_or_data.end_date)
+def plan_daily_hours(plan: Plan) -> dict[dt.date, float]:
+    """プランに保存した日ごとの学習できる時間（JSON のキーは文字列なので日付に戻す）。"""
+    return {dt.date.fromisoformat(d): float(h) for d, h in sorted((plan.daily_hours or {}).items()) if h > 0}
+
+
+def availability(start: dt.date, end: dt.date, daily: dict[dt.date, float]) -> AvailabilityOut:
+    days = [d for d, h in daily.items() if start <= d <= end and h > 0]
     return AvailabilityOut(
         available_days=len(days),
-        excluded_days=total - len(days),
-        max_hours=len(days) * plan_or_data.hours_per_day,
+        excluded_days=count_all_days(start, end) - len(days),
+        max_hours=round(sum(daily[d] for d in days), 2),
     )
 
 
@@ -78,9 +82,11 @@ def _purpose_text(purpose: str, note: str | None) -> str:
 
 
 def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Plan:
-    dates = available_dates(data.start_date, data.end_date, data.excluded_weekdays)
-    if not dates:
-        raise ValueError("期間内に学習できる日がありません。期間や学習しない曜日を見直してください")
+    # 時間帯（30分ごと）の「利用可」から、日ごとに学習できる時間を出す
+    daily = data.daily_hours()
+    available_dates_list = list(daily)
+    if not available_dates_list:
+        raise ValueError("期間内に学習できる時間帯がありません。スケジュールを見直してください")
 
     plan_topics: list[PlanTopic] = []
     goals: list[TopicGoal] = []
@@ -96,8 +102,8 @@ def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Pl
             # 資格試験：出題範囲を網羅する。レベルのチェックは使わない
             areas = exam_areas_for(db, topic, ai)
             exam_date = item.exam_date or data.end_date
-            if not any(d <= exam_date for d in dates):
-                raise ValueError(f"「{topic.name}」の試験日までに学習できる日がありません")
+            if not any(d <= exam_date for d in available_dates_list):
+                raise ValueError(f"「{topic.name}」の試験日までに学習できる時間帯がありません")
             if any(a.status != "approved" for a in areas):
                 notes.append(f"「{topic.name}」の出題範囲は AI が作った一覧です（育成担当の確認前）")
             current, target = 1, 5
@@ -150,12 +156,15 @@ def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Pl
         materials.extend(found)
         notes.extend(topic_notes)
 
+    hours_per_day = max(daily.values())  # 学習できる時間がいちばん多い日（一覧の表示用）
+
     ctx = ScheduleContext(
         topics=goals,
         start_date=data.start_date,
         end_date=data.end_date,
-        hours_per_day=data.hours_per_day,
-        available_dates=dates,
+        hours_per_day=hours_per_day,
+        available_dates=available_dates_list,
+        daily_hours=daily,
         materials=[material_info(m, 0, 0) for m in materials],
     )
     result = generate_with_checks(ai, ctx)
@@ -164,8 +173,9 @@ def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Pl
         user_id=user.id,
         start_date=data.start_date,
         end_date=data.end_date,
-        hours_per_day=data.hours_per_day,
-        excluded_weekdays=data.excluded_weekdays,
+        hours_per_day=hours_per_day,
+        excluded_weekdays=[],
+        daily_hours={d.isoformat(): h for d, h in daily.items()},
         status="proposed",
         warnings=list(notes),
     )
@@ -304,10 +314,10 @@ def to_out(plan: Plan) -> PlanOut:
         start_date=plan.start_date,
         end_date=plan.end_date,
         hours_per_day=plan.hours_per_day,
-        excluded_weekdays=plan.excluded_weekdays,
+        daily_hours=plan_daily_hours(plan),
         status=plan.status,
         warnings=plan.warnings or [],
-        availability=availability(plan),
+        availability=availability(plan.start_date, plan.end_date, plan_daily_hours(plan)),
         materials=[
             MaterialOut(
                 id=pm.material.id,
@@ -363,12 +373,14 @@ def to_summary(plan: Plan) -> PlanSummary:
 def reschedule_preview(plan: Plan, ai: AIProvider, today: dt.date | None = None) -> ReschedulePreview:
     today = today or settings.today()
     pending = [t for t in plan.tasks if t.status == "todo"]
+    daily = {d: h for d, h in plan_daily_hours(plan).items() if d >= max(today, plan.start_date)}
     ctx = RescheduleContext(
         topic=topic_names(plan),
         today=today,
         end_date=plan.end_date,
         hours_per_day=plan.hours_per_day,
-        available_dates=available_dates(max(today, plan.start_date), plan.end_date, plan.excluded_weekdays),
+        available_dates=list(daily),
+        daily_hours=daily,
         pending_tasks=[
             AITask(type=t.type, title=t.title, hours=t.planned_hours, material_id=t.material_id, area=t.area)
             for t in pending
