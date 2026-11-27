@@ -75,7 +75,7 @@ function Proposal({ plan }: { plan: Plan }) {
           <h1 className="text-2xl font-bold">{plan.topic}</h1>
           <p className="text-sm text-slate-600">
             {fmtDate(plan.start_date, false)}〜{fmtDate(plan.end_date, false)} ・ 学習できる日 {plan.availability.available_days} 日 ・ 1日
-            {plan.hours_per_day}h ・ 最大 {plan.availability.max_hours}h
+            最大 {plan.hours_per_day}h ・ 合計 最大 {plan.availability.max_hours}h
           </p>
           <div className="flex flex-wrap gap-2">
             {plan.topics.map((t) => (
@@ -106,7 +106,7 @@ function Proposal({ plan }: { plan: Plan }) {
 
       {note?.check_passed ? (
         <Alert tone="green" title="✓ チェック済み">
-          日付（学習しない日に予定なし）・1日の時間（{plan.hours_per_day}h 以内）・合計時間（{plan.availability.max_hours}h 以内）・教材の抜け漏れを確認しました
+          日付（学習できる時間帯がある日だけ）・各日の時間（その日の空き時間以内）・合計時間（{plan.availability.max_hours}h 以内）・教材の抜け漏れを確認しました
           {note.retries > 0 && `（AI に ${note.retries} 回作り直してもらいました）`}
         </Alert>
       ) : (

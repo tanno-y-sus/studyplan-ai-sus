@@ -115,10 +115,11 @@ function NewPlanForm() {
   const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
-    if (!start || !end || end < start || !timeSlots.length) return setAvail(null);
-    const availableSlots = timeSlots.filter((s) => s.status === "available");
+    const inPeriod = timeSlots.filter((s) => s.date >= start && s.date <= end);
+    if (!start || !end || end < start || !inPeriod.length) return setAvail(null);
+    const availableSlots = inPeriod.filter((s) => s.status === "available");
     const availableHours = availableSlots.length * 0.5;
-    const totalHours = timeSlots.length * 0.5;
+    const totalHours = inPeriod.length * 0.5;
     setAvail({ available_hours: availableHours, total_hours: totalHours });
   }, [start, end, timeSlots]);
 
@@ -169,7 +170,8 @@ function NewPlanForm() {
           })),
           start_date: start,
           end_date: end,
-          time_slots: timeSlots,
+          // 期間を変えたあとに残った枠は送らない（サーバーは期間外の枠をエラーにする）
+          time_slots: timeSlots.filter((s) => s.date >= start && s.date <= end),
         }),
       });
       router.push(`/plans/${plan.id}/proposal`);

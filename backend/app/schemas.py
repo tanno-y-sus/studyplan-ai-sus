@@ -76,10 +76,17 @@ class ScheduleContext(BaseModel):
     topics: list[TopicGoal]
     start_date: dt.date
     end_date: dt.date
-    hours_per_day: float
+    hours_per_day: float  # 1日の最大（daily_hours がないときは毎日この時間）
     available_dates: list[dt.date]
     materials: list[MaterialInfo]
+    daily_hours: dict[dt.date, float] = Field(default_factory=dict)  # 日ごとに学習できる時間
     feedback: list[str] = Field(default_factory=list)  # 作り直し時に伝える問題点
+
+    def hours_on(self, d: dt.date) -> float:
+        """その日に学習できる時間（時間帯の入力から）。daily_hours がなければ毎日 hours_per_day。"""
+        if self.daily_hours:
+            return self.daily_hours.get(d, 0.0)
+        return self.hours_per_day
 
 
 class AITask(BaseModel):
@@ -142,11 +149,18 @@ class RescheduleContext(BaseModel):
     topic: str
     today: dt.date
     end_date: dt.date
-    hours_per_day: float
+    hours_per_day: float  # 1日の最大（daily_hours がないときは毎日この時間）
     available_dates: list[dt.date]
     pending_tasks: list[AITask]
     deadlines: list[Deadline] = Field(default_factory=list)
+    daily_hours: dict[dt.date, float] = Field(default_factory=dict)  # 日ごとに学習できる時間
     feedback: list[str] = Field(default_factory=list)
+
+    def hours_on(self, d: dt.date) -> float:
+        """その日に学習できる時間（時間帯の入力から）。daily_hours がなければ毎日 hours_per_day。"""
+        if self.daily_hours:
+            return self.daily_hours.get(d, 0.0)
+        return self.hours_per_day
 
 
 class AIReschedule(BaseModel):
@@ -298,7 +312,7 @@ class PlanCreate(BaseModel):
     topics: list[TopicGoalIn] = Field(min_length=1, max_length=5)
     start_date: dt.date
     end_date: dt.date
-    time_slots: list[TimeSlot]
+    time_slots: list[TimeSlot] = Field(max_length=20000)  # 30分ごと（1年×48枠に収まる）
 
     @model_validator(mode="after")
     def _check(self) -> PlanCreate:
@@ -321,10 +335,19 @@ class PlanCreate(BaseModel):
                 raise ValueError("時間スロットの日付がプランの期間内に収まっていません")
         return self
 
+    def daily_hours(self) -> dict[dt.date, float]:
+        """「利用可」の30分枠を日ごとに足した時間（同じ枠が重複していても1回だけ数える）。"""
+        slots = {(s.date, s.hour, s.minute) for s in self.time_slots if s.status == "available"}
+        out: dict[dt.date, float] = {}
+        for d, _h, _m in slots:
+            out[d] = out.get(d, 0.0) + 0.5
+        return dict(sorted(out.items()))
+
 
 class AvailabilityOut(BaseModel):
-    available_hours: float
-    total_hours: float
+    available_days: int  # 学習できる時間帯がある日の数
+    excluded_days: int  # 期間内で学習しない日の数
+    max_hours: float  # 学習できる時間の合計
 
 
 class TaskOut(BaseModel):
@@ -416,8 +439,8 @@ class PlanOut(BaseModel):
     topics: list[PlanTopicOut]
     start_date: dt.date
     end_date: dt.date
-    hours_per_day: float
-    excluded_weekdays: list[int]
+    hours_per_day: float  # 学習できる時間がいちばん多い日の時間
+    daily_hours: dict[dt.date, float]
     status: str
     warnings: list[str]
     availability: AvailabilityOut

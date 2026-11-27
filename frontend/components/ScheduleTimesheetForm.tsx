@@ -182,7 +182,7 @@ export function ScheduleTimesheetForm({ startDate, endDate, value, onChange }: S
                           onClick={() => toggleSlot(date, hour, minute)}
                           className={`h-8 w-14 border ${getStatusColor(slot.status)} text-[10px] font-bold`}
                           title={getStatusLabel(slot.status)}
-                          disabled={slot.status === "working_hours"}
+                          disabled={slot.status === "working_hours" && hour >= BUSINESS_HOURS_START && hour < BUSINESS_HOURS_END}
                         >
                           {slot.status === "working_hours" ? "" : getStatusLabel(slot.status)}
                         </button>

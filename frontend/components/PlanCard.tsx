@@ -44,7 +44,7 @@ export function PlanCard({ plan, onDelete }: { plan: PlanSummary; onDelete?: () 
       </div>
       <span className="text-xs text-slate-500">
         {levelSummary(plan.topics)} ・ {fmtDate(plan.start_date, false)}〜{fmtDate(plan.end_date, false)} ・
-        1日{plan.hours_per_day}h
+        1日最大{plan.hours_per_day}h
       </span>
       <Bar percent={plan.progress.percent} color={plan.progress.percent >= 100 ? "bg-green-700" : "bg-blue-600"} />
     </Link>

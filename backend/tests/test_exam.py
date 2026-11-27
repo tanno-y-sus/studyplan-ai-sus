@@ -10,7 +10,7 @@ from app.ai.gemini import GeminiAI
 from app.schemas import AIDay, AITask
 from app.services.validator import ExamRule, validate_days
 from tests.conftest import MEMBER, MENTOR
-from tests.test_api import goal, plan_body
+from tests.test_api import goal, plan_body, time_slots
 
 EXAM = "基本情報技術者試験"
 
@@ -128,6 +128,7 @@ def test_demo_ai_never_breaks_exam_rules_in_short_period(client):
     # 試験日まで短くても、全分野が入り試験日を越えない（時間は縮める）
     body = exam_plan(exam_date="2026-12-11")
     body["end_date"] = "2026-12-18"
+    body["time_slots"] = time_slots(body["start_date"], body["end_date"], 2)
     r = client.post("/api/plans", json=body, headers=MEMBER)
     assert r.status_code == 201, r.text
     assert r.json()["ai_note"]["check_passed"] is True, r.json()["ai_note"]["check_issues"]

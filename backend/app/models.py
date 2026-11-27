@@ -145,8 +145,10 @@ class Plan(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     start_date: Mapped[dt.date] = mapped_column(Date)
     end_date: Mapped[dt.date] = mapped_column(Date)
-    hours_per_day: Mapped[float] = mapped_column(Float)
-    excluded_weekdays: Mapped[list] = mapped_column(JSON, default=list)  # 0=月 … 6=日
+    hours_per_day: Mapped[float] = mapped_column(Float)  # 学習できる時間がいちばん多い日の時間
+    excluded_weekdays: Mapped[list] = mapped_column(JSON, default=list)  # 0=月 … 6=日（時間帯入力の前の版）
+    # 日ごとに学習できる時間 {"2026-12-01": 2.0, ...}（S03 の時間帯入力から）
+    daily_hours: Mapped[dict] = mapped_column(JSON, default=dict)
     status: Mapped[str] = mapped_column(String(20), default="proposed")  # proposed / active / completed
     warnings: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=_now)

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import datetime as dt
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -14,7 +12,6 @@ from app.db import get_db
 from app.models import ApiUsage, Material, Plan, Task, Topic, TopicAlias, TopicArea, User
 from app.schemas import (
     AIStatusOut,
-    AvailabilityOut,
     ChecklistOut,
     ExamAreaOut,
     ExamAreasUpdate,
@@ -140,24 +137,6 @@ def topic_checklist(
 def _area_out(a: TopicArea) -> ExamAreaOut:
     return ExamAreaOut(
         name=a.name, description=a.description, weight=a.weight, est_hours=a.est_hours, status=a.status
-    )
-
-
-@router.get("/availability", response_model=AvailabilityOut)
-def availability(
-    start_date: dt.date,
-    end_date: dt.date,
-    _: User = Depends(current_user),
-):
-    if end_date < start_date:
-        raise HTTPException(status_code=422, detail="終了日は開始日より後にしてください")
-
-    total_days = (end_date - start_date).days + 1
-    total_hours = total_days * 24 * 2  # 30分単位
-
-    return AvailabilityOut(
-        available_hours=0,
-        total_hours=total_hours,
     )
 
 

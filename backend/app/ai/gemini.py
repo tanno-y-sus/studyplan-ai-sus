@@ -175,7 +175,7 @@ class GeminiAI:
             "2. 学ぶ順番と重点を決め、理由を order_reason と focus に書く\n"
             "3. 時間が足りない場合は、目標レベルに必須ではない節から後回しにし、dropped に理由と一緒に書く\n"
             "4. 学習・復習・予備の時間を配分する（目安：学習75%・復習10%・予備15%。単元に合わせて調整してよい）\n"
-            "5. available_dates の日だけを使い、各日の合計が hours_per_day を超えないように日別のタスクを作る。"
+            "5. available_dates の日だけを使い、各日の合計がその日の daily_hours（日ごとに学習できる時間）を超えないように日別のタスクを作る。"
             "復習（type=review）は学習の1〜3日後に入れる。教材ごとに material_id を付ける\n"
             "6. kind=exam（資格試験）の単元は、areas（出題範囲）の全分野を weight（比重）に応じて必ず入れ、"
             "各タスクの area に分野名を areas の name と同じ文字列で入れる。その単元のタスクは exam_date（試験日）より後に"
@@ -189,7 +189,7 @@ class GeminiAI:
     def reschedule(self, ctx: RescheduleContext) -> AIReschedule:
         prompt = (
             "学習が遅れています。未完了のタスク（pending_tasks）を、today 以降の available_dates に組み直してください。"
-            "各日の合計は hours_per_day を超えないこと。予備（buffer）は使ってよい。"
+            "各日の合計はその日の daily_hours（日ごとに学習できる時間）を超えないこと。予備（buffer）は使ってよい。"
             "収まらないものは dropped に理由と一緒に書き、advice に本人へのひとことを書いてください。"
             "deadlines にある教材（資格試験）のタスクは、その date（試験日）より後に入れないでください。"
             "タスクの area はそのまま残してください。\n"

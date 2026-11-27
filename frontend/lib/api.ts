@@ -100,8 +100,8 @@ export interface Plan {
   topics: PlanTopic[];
   start_date: string;
   end_date: string;
-  hours_per_day: number;
-  excluded_weekdays: number[];
+  hours_per_day: number; // 学習できる時間がいちばん多い日の時間
+  daily_hours: Record<string, number>; // 日ごとに学習できる時間（S03 の時間帯入力から）
   status: "proposed" | "active" | "completed";
   warnings: string[];
   availability: { available_days: number; excluded_days: number; max_hours: number };
