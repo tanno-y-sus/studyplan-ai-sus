@@ -1,84 +1,111 @@
 "use client";
+
+// S02 ダッシュボード
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import Shell from "@/components/Shell";
-import { api } from "@/lib/api";
 
-type Task = { plan_id: number; plan_title: string; key: string; kind: "study" | "review" | "buffer"; title: string; hours: number; done: boolean };
-type Progress = {
-  id: number; title: string; status: "active" | "completed"; current_level: number; target_level: number;
-  start_date: string; end_date: string; done_hours: number; total_hours: number; percent: number;
-};
-type Dash = { today: string; tasks: Task[]; progress: Progress[] };
+import { AppShell, useUser } from "@/components/AppShell";
+import { PlanCard } from "@/components/PlanCard";
+import { TaskRow } from "@/components/TaskRow";
+import { Alert, Bar, Button, Card, Kpi } from "@/components/ui";
+import { api, fmtDate, type Plan, type PlanSummary } from "@/lib/api";
 
-const KIND = { study: "学習", review: "復習", buffer: "予備" } as const;
+export default function DashboardPage() {
+  return (
+    <AppShell
+      crumb={<b className="text-slate-900">ダッシュボード</b>}
+      actions={
+        <Link href="/plans/new">
+          <Button>＋ 新しいプランを作る</Button>
+        </Link>
+      }
+    >
+      <Dashboard />
+    </AppShell>
+  );
+}
 
-export default function Dashboard() {
-  const [d, setD] = useState<Dash | null>(null);
-  const load = () => api<Dash>("/dashboard").then(setD).catch(() => setD({ today: "", tasks: [], progress: [] }));
-  useEffect(() => { load(); }, []);
+function Dashboard() {
+  const user = useUser();
+  const [plans, setPlans] = useState<PlanSummary[] | null>(null);
+  const [current, setCurrent] = useState<Plan | null>(null);
 
-  const toggle = async (t: Task) => {
-    // 先に画面へ反映し、完了後(失敗時も)再取得して状態を揃える
-    setD((cur) => cur && { ...cur, tasks: cur.tasks.map((x) => (x.key === t.key && x.plan_id === t.plan_id ? { ...x, done: !t.done } : x)) });
-    try {
-      await api(`/plans/${t.plan_id}/tasks`, { json: { key: t.key, done: !t.done } });
-    } finally {
-      load();
-    }
-  };
+  const load = () =>
+    api<PlanSummary[]>("/plans").then(async (list) => {
+      setPlans(list);
+      // 今日が期間内のプランを優先し、なければ確定済みで未完了のプランを表示する
+      const open = list.filter((p) => p.status === "active" && p.progress.percent < 100);
+      const active =
+        open.find((p) => p.start_date <= p.progress.today && p.progress.today <= p.end_date) ?? open[0];
+      setCurrent(active ? await api<Plan>(`/plans/${active.id}`) : null);
+    });
 
-  const today = d?.today ? new Date(d.today + "T00:00:00") : new Date();
-  const label = `${today.getMonth() + 1}/${today.getDate()}（${"日月火水木金土"[today.getDay()]}）`;
-  const hours = d ? Math.round(d.tasks.reduce((s, t) => s + t.hours, 0) * 10) / 10 : 0;
+  useEffect(() => {
+    load();
+  }, []);
+
+  if (!plans) return null;
+  const today = current?.progress.today ?? new Date().toISOString().slice(0, 10);
+  const todays = current?.tasks.filter((t) => t.date === today) ?? [];
+  const todayHours = todays.reduce((s, t) => s + t.planned_hours, 0);
 
   return (
-    <Shell active="dashboard" right={<Link href="/new" className="btn primary">＋ 新しいプランを作る</Link>}>
-      {d === null ? <div className="muted">読み込み中…</div> : (
-        <>
-          <h1 className="greet">ダッシュボード</h1>
-          <div className="muted" style={{ marginBottom: 18 }}>
-            今日は {d.tasks.length} 件・合計 {hours} 時間のタスクがあります
+    <>
+      <div>
+        <h1 className="text-2xl font-bold">こんにちは、{user?.name.split(" ")[0]}さん</h1>
+        <p className="text-sm text-slate-600">
+          {current ? `今日（${fmtDate(today)}）は ${todays.length} 件・合計 ${todayHours} 時間のタスクがあります` : "学習中のプランはありません"}
+        </p>
+      </div>
+
+      {current && current.progress.delay_hours > 0 && (
+        <Alert tone="orange" title={`予定より ${current.progress.delay_hours} 時間遅れています`}>
+          <div className="flex items-center justify-between gap-3">
+            <span>「{current.topic}」で未完了のタスクがあります。リスケすると AI が残りの期間に再配分します。</span>
+            <Link href={`/plans/${current.id}?reschedule=1`}>
+              <Button variant="secondary" className="h-8">AI のリスケ案を見る</Button>
+            </Link>
           </div>
-          <div className="grid2 dash">
-            <div className="card">
-              <h2>今日のタスク（{label}）</h2>
-              {d.tasks.length === 0 ? (
-                <div className="muted">今日のタスクはありません。</div>
-              ) : d.tasks.map((t) => (
-                <label key={t.plan_id + t.key} className={t.done ? "task done" : "task"}>
-                  <input type="checkbox" checked={t.done} onChange={() => toggle(t)} />
-                  <span className="task-body">
-                    <b>{t.title}</b>
-                    <small>{t.plan_title}</small>
-                  </span>
-                  <span className={`kind ${t.kind}`}>{KIND[t.kind]}</span>
-                  <span className="muted">{t.hours}h</span>
-                </label>
-              ))}
-            </div>
-            <div className="card">
-              <h2>現在の進捗状況</h2>
-              {d.progress.length === 0 ? (
-                <div className="muted">学習中・完了のプランはありません。</div>
-              ) : d.progress.map((p) => (
-                <div key={p.id} className="prog-item">
-                  <div className="prog-top">
-                    <b>{p.title}</b>
-                    <span className={`badge ${p.status === "completed" ? "green" : "catalog"}`}>
-                      {p.status === "completed" ? "完了" : "学習中"}
-                    </span>
-                  </div>
-                  <div className="muted prog-sub">
-                    {p.start_date}〜{p.end_date} ・ {p.done_hours}h / {p.total_hours}h（{p.percent}%）
-                  </div>
-                  <div className="meter"><i className={p.status === "completed" ? "green" : ""} style={{ width: `${p.percent}%` }} /></div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </>
+        </Alert>
       )}
-    </Shell>
+
+      {current && (
+        <div className="grid grid-cols-2 gap-3 lg:flex lg:gap-5">
+          <Kpi label={`達成率（${current.topic}）`} value={`${current.progress.percent}%`} sub={<Bar percent={current.progress.percent} />} />
+          <Kpi label="学習の実績" value={`${current.progress.actual_hours}h`} sub={<span className="text-xs text-slate-500">計画 {current.progress.planned_hours}h</span>} />
+          <Kpi label="終了日" value={fmtDate(current.end_date)} />
+          <Kpi label="残りの予備時間" value={`${current.progress.buffer_left_hours}h`} />
+        </div>
+      )}
+
+      <div className="flex flex-col gap-5 lg:flex-row">
+        <Card className="flex min-w-0 flex-col gap-3 lg:flex-[1.4]">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold">今日のタスク</h2>
+            {current && (
+              <Link href={`/plans/${current.id}`} className="text-sm font-bold text-blue-600">
+                プラン詳細へ
+              </Link>
+            )}
+          </div>
+          {todays.length === 0 && <p className="text-sm text-slate-500">今日のタスクはありません</p>}
+          {todays.map((t) => (
+            <TaskRow key={t.id} task={t} onChange={load} />
+          ))}
+        </Card>
+        <Card className="flex min-w-0 flex-col gap-2 lg:flex-1">
+          <h2 className="font-bold">マイプラン</h2>
+          {plans.length === 0 && (
+            <p className="text-sm text-slate-500">
+              まだプランがありません。<Link href="/plans/new" className="font-bold text-blue-600">新しいプランを作る</Link>
+            </p>
+          )}
+          {plans.map((p) => (
+            <PlanCard key={p.id} plan={p} />
+          ))}
+        </Card>
+      </div>
+    </>
   );
 }

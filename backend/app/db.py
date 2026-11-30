@@ -1,33 +1,31 @@
-import os
-from dotenv import load_dotenv
-from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from __future__ import annotations
 
-load_dotenv()
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./studyplan.db")
-engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
-)
-SessionLocal = sessionmaker(bind=engine, autoflush=False)
+from collections.abc import Iterator
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from app.config import settings
 
 
 class Base(DeclarativeBase):
     pass
 
 
-def get_db():
+def make_engine(url: str):
+    kwargs = {}
+    if url.startswith("sqlite"):
+        kwargs["connect_args"] = {"check_same_thread": False}
+    return create_engine(url, **kwargs)
+
+
+engine = make_engine(settings.database_url)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def get_db() -> Iterator[Session]:
     db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
-
-
-def migrate():
-    """既存DBに後から追加した列を補う(簡易マイグレーション)。"""
-    from sqlalchemy import inspect, text
-    cols = {c["name"] for c in inspect(engine).get_columns("plans")}
-    if "done_tasks" not in cols:
-        with engine.begin() as con:
-            con.execute(text("ALTER TABLE plans ADD COLUMN done_tasks JSON"))

@@ -1,6 +1,8 @@
-.next
+# Docker のビルドに送らないもの（自分の PC の部品やビルド結果・キーを入れない）
 node_modules
-npm-debug.log
-.env*.local
-.git
-.gitignore
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
