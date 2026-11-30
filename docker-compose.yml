@@ -1,5 +1,3 @@
-# docker compose up --build で、PostgreSQL・バックエンド・フロントエンドをまとめて起動する
-# 画面: http://localhost:3000 ／ API: http://localhost:8000/docs
 services:
   db:
     image: postgres:16
@@ -7,36 +5,41 @@ services:
       POSTGRES_USER: studyplan
       POSTGRES_PASSWORD: studyplan
       POSTGRES_DB: studyplan
-    volumes:
-      - db-data:/var/lib/postgresql/data
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U studyplan"]
-      interval: 5s
-      retries: 10
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   backend:
     build: ./backend
-    env_file:
-      - path: .env
-        required: false
+    ports: ["0.0.0.0:8000:8000"]
     environment:
       DATABASE_URL: postgresql+psycopg://studyplan:studyplan@db:5432/studyplan
-      CORS_ORIGINS: http://localhost:3000
-    ports:
-      - "8000:8000"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      VERIFY_URLS: ${VERIFY_URLS:-1}
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   frontend:
-    build:
-      context: ./frontend
-      args:
-        BACKEND_URL: http://backend:8000
-    ports:
-      - "3000:3000"
+    build: ./frontend
+    ports: ["0.0.0.0:3001:3000"]
     depends_on:
       - backend
+    volumes:
+      - ./frontend:/app
+      - /app/.next
+      - /app/node_modules
+    environment:
+      NEXT_PUBLIC_API_URL: http://0.0.0.0:8000
+    command: npm run dev
 
 volumes:
-  db-data:
+  pgdata:
