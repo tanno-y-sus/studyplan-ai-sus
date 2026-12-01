@@ -179,8 +179,11 @@ function NewPlanForm() {
   };
 
   return (
-    <div className="flex flex-col gap-6 lg:flex-row">
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
+    <div className="flex flex-col gap-6">
+      {/* 1. 単元（全幅。広い画面は2列） */}
+      <section className="flex min-w-0 flex-col gap-3">
+        <h2 className="text-lg font-bold">1. 学びたい単元（最大 {MAX_TOPICS} つ）</h2>
+        <div className="grid items-start gap-5 xl:grid-cols-2">
         {topics.map((t, i) => (
           <TopicCard
             key={t.key}
@@ -194,6 +197,7 @@ function NewPlanForm() {
             onRemove={() => setTopics((list) => list.filter((x) => x.key !== t.key))}
           />
         ))}
+        </div>
         {topics.length < MAX_TOPICS ? (
           <Button
             variant="secondary"
@@ -208,12 +212,13 @@ function NewPlanForm() {
         ) : (
           <span className="text-xs text-slate-500">単元は {MAX_TOPICS} 件までです</span>
         )}
-      </div>
+      </section>
 
-      <div className="flex w-full flex-col gap-5 lg:w-[700px] lg:shrink-0">
+      {/* 2. 期間と学習できる時間帯（全幅） */}
+      <section className="flex min-w-0 flex-col gap-3">
+        <h2 className="text-lg font-bold">2. 期間と学習できる時間帯</h2>
         <Card className="flex flex-col gap-3.5">
-          <h2 className="font-bold">期間と学習できる時間帯</h2>
-          <div className="flex gap-3">
+          <div className="flex max-w-xl gap-3">
             <DateField label="開始日" value={start} onChange={setStart} />
             <DateField label="終了日" value={end} onChange={setEnd} />
           </div>
@@ -221,7 +226,10 @@ function NewPlanForm() {
             <ScheduleTimesheetForm startDate={start} endDate={end} days={calendar} value={schedule} onChange={setSchedule} />
           )}
         </Card>
+      </section>
 
+      {/* 3. 提案へ（広い画面は横並び） */}
+      <section className="grid items-start gap-5 lg:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-xl bg-slate-900 p-5 text-white">
           <span className="text-xs text-slate-400">学習できる時間（最大）</span>
           <span className="text-4xl font-bold">{calendar.length ? `${learnHours} h` : "—"}</span>
@@ -235,6 +243,7 @@ function NewPlanForm() {
           </span>
         </div>
 
+        <div className="flex flex-col gap-4">
         {error && <Alert tone="orange" title={error.message} />}
         <Alert tone="purple" title="次の画面で AI が提案します">
           単元ごとに教材（公式ドキュメント・記事・動画など）を探し、参考時間を読み取って、学ぶ順番と日別のスケジュールを作ります。
@@ -252,7 +261,8 @@ function NewPlanForm() {
           </span>
         )}
         <AIStatusNote />
-      </div>
+        </div>
+      </section>
     </div>
   );
 }
@@ -293,9 +303,9 @@ function TopicCard({
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-bold">単元 {index + 1}{c && <span className="ml-2 text-blue-700">{c.topic}</span>}</h2>
-        <div className="flex gap-1">
+      <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+        <h2 className="min-w-[12rem] flex-1 font-bold">単元 {index + 1}{c && <span className="ml-2 text-blue-700">{c.topic}</span>}</h2>
+        <div className="flex shrink-0 gap-1">
           {c && (
             <Button variant="ghost" className="h-8 px-2" onClick={() => onChange({ checklist: null, canDo: [], goals: [] })}>
               {draft.kind === "exam" ? "試験を変える" : "単元を変える"}
@@ -430,8 +440,8 @@ function TopicCard({
                 目安：<b className="text-blue-700">Lv{cur}</b> → <b className="text-green-700">Lv{tgt}</b>
               </span>
             </div>
-            <div className="overflow-hidden rounded-lg border border-slate-200">
-              <div className="grid grid-cols-[1fr_64px_64px] bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-500 sm:grid-cols-[1fr_88px_88px]">
+            <div className="max-h-[360px] overflow-y-auto rounded-lg border border-slate-200">
+              <div className="sticky top-0 z-10 grid grid-cols-[1fr_64px_64px] bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-500 sm:grid-cols-[1fr_88px_88px]">
                 <span>易しい順</span>
                 <span className="text-center text-blue-700">今できる</span>
                 <span className="text-center text-green-700">できるように<br className="sm:hidden" />なりたい</span>
@@ -521,8 +531,8 @@ function ExamDetail({
             公式のシラバス・出題範囲を見る ↗
           </a>
         )}
-        <div className="overflow-hidden rounded-lg border border-slate-200">
-          <div className="grid grid-cols-[1fr_56px_56px] bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-500">
+        <div className="max-h-[360px] overflow-y-auto rounded-lg border border-slate-200">
+          <div className="sticky top-0 z-10 grid grid-cols-[1fr_56px_56px] bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-500">
             <span>分野</span>
             <span className="text-right">比重</span>
             <span className="text-right">目安</span>
