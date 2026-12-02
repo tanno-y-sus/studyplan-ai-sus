@@ -1,5 +1,6 @@
-# docker compose up --build で、PostgreSQL・バックエンド・フロントエンドをまとめて起動する
-# 画面: http://localhost:3000 ／ API: http://localhost:8000/docs
+# docker compose up --build で、PostgreSQL・バックエンド・フロントエンド・https の入り口（Caddy）をまとめて起動する
+# 画面: https://localhost（ほかの PC からは https://<.env の SITE_ADDRESS に書いた IP や名前>）
+# 画面 3000・API 8000 はこの PC の中だけ（http://localhost:3000、http://localhost:8000/docs）
 services:
   db:
     image: postgres:16
@@ -22,8 +23,10 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://studyplan:studyplan@db:5432/studyplan
       CORS_ORIGINS: http://localhost:3000
+      # https で使うので、ログインの Cookie は https のときだけ送る（.env より優先）
+      COOKIE_SECURE: "true"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000" # この PC の中だけ
     depends_on:
       db:
         condition: service_healthy
@@ -34,9 +37,26 @@ services:
       args:
         BACKEND_URL: http://backend:8000
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000" # この PC の中だけ（ほかの PC からは caddy の https で開く）
     depends_on:
       - backend
 
+  caddy:
+    # https の入り口。証明書を作り、画面（frontend）へ中継する。設定は ./Caddyfile
+    image: caddy:2.8
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # 証明書（消すと作り直しになり、各 PC に入れた証明書も入れ直しになる）
+      - caddy-config:/config
+    depends_on:
+      - frontend
+
 volumes:
   db-data:
+  caddy-data:
+  caddy-config:

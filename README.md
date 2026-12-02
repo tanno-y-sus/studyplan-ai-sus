@@ -103,6 +103,44 @@ docker compose up --build
 - データは Docker の中の PostgreSQL に入ります（ローカル起動の `backend/studyplan.db` とは別なので、新規登録からになります）
 - `.env`（リポジトリ直下）があれば、バックエンドが読み込みます
 
+#### https で開く（社内 LAN で公開するとき）
+
+Docker で起動すると、**Caddy**（https の入り口）も一緒に起動し、画面は **https** で開きます。
+ログインの Cookie は https のときだけ送る設定（`COOKIE_SECURE=true`）になります。
+
+| 開き方 | URL |
+| --- | --- |
+| このサーバー PC から | https://localhost |
+| ほかの PC から | https://<サーバー PC の IP>（例：https://192.168.1.23） |
+| このサーバー PC の中だけ（確認用） | http://localhost:3000（画面）・http://localhost:8000/docs（API） |
+
+1. `.env` の `SITE_ADDRESS` に、サーバー PC の IP アドレス（`ipconfig` の IPv4 アドレス）を足して、起動し直す
+   ```
+   SITE_ADDRESS=localhost, 192.168.1.23
+   ```
+   書いた IP・名前ごとに Caddy が証明書を作ります。**書いていない IP で開くと https がつながりません**（IP が変わったら書き直す）
+2. ファイアウォールで **443（と 80）** を開ける（3000 は外に公開しないので不要。前に開けた 3000 のルールは消してよい）
+   ```powershell
+   New-NetFirewallRule -DisplayName "StudyPlan AI (https)" -Direction Inbound -Protocol TCP -LocalPort 80,443 -Action Allow -Profile Domain,Private
+   ```
+3. http://<IP> で開いても、自動で https に移ります
+
+**ブラウザの警告（「この接続ではプライバシーが保護されません」）について**
+証明書は Caddy が社内用に自分で作ったもの（自動の証明書）なので、そのままでは警告が出ます。
+各 PC に Caddy の証明書を入れると、警告が消えます。
+
+1. サーバー PC で、証明書をファイルに取り出す（このリポジトリのフォルダで）
+   ```bash
+   docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
+   ```
+2. `caddy-root.crt` を使う PC にコピーし、ダブルクリック →「証明書のインストール」→「ローカル コンピューター」→
+   「証明書をすべて次のストアに配置する」→「信頼されたルート証明機関」→ 完了（管理者権限が必要）
+3. ブラウザを開き直す
+
+- 証明書は Docker の `caddy-data` に保存されます。`docker compose down -v` をすると作り直しになり、各 PC への証明書のインストールもやり直しになります
+- **会社の証明書を使うとき**は、`Caddyfile` の `tls internal` を `tls /certs/cert.pem /certs/key.pem` に替え、
+  証明書と鍵を `./certs` に置き、`docker-compose.yml` の caddy の volumes に `- ./certs:/certs:ro` を足します（各 PC への証明書のインストールは不要になります）
+
 ## AI・検索の設定（API キー）
 
 キーがなくても **デモ AI・デモ検索** で一通り動きます（外部には通信しません。デモ検索の URL は example.com のダミーです）。

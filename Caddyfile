@@ -1,0 +1,17 @@
+# https の入り口（Caddy）。ほかの PC からは https://<SITE_ADDRESS> で開く
+#
+# SITE_ADDRESS は .env で指定する（例：SITE_ADDRESS=localhost, 192.168.1.23）。
+# 書いた名前・IP アドレスごとに、Caddy が証明書を作る。書いていない IP で開くと https がつながらない。
+# http（80 番）で来たアクセスは、Caddy が自動で https に転送する。
+
+{$SITE_ADDRESS:localhost} {
+	# 社内用：Caddy が自分で証明書を作る（自動の証明書）。
+	# ブラウザの警告を消すには、Caddy の証明書（root.crt）を各 PC に入れる（README 参照）
+	tls internal
+
+	# 会社の証明書に替えるときは、上の 1 行を消して次の行を使う（./certs に証明書と鍵を置き、
+	# docker-compose.yml の caddy に「- ./certs:/certs:ro」を足す）
+	# tls /certs/cert.pem /certs/key.pem
+
+	reverse_proxy frontend:3000
+}
