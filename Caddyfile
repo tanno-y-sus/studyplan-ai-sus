@@ -1,0 +1,23 @@
+# https の入り口（Caddy）。ほかの PC からは https://<SERVER_IP> で開く
+#
+# SERVER_IP は .env で指定する、このサーバー PC の IP アドレス（ipconfig の IPv4 アドレス。例：SERVER_IP=192.168.1.23）。
+# Caddy は localhost と SERVER_IP の証明書を作る。
+# http（80 番）で来たアクセスは、Caddy が自動で https に転送する。
+
+{
+	# ブラウザは IP アドレスで開くとき、どの名前の証明書がほしいか伝えない（SNI なし）。
+	# Caddy は Docker の中にいて自分の IP を Docker 内の IP だと思うので、そのときは SERVER_IP の証明書を使う
+	default_sni {$SERVER_IP:127.0.0.1}
+}
+
+localhost, {$SERVER_IP:127.0.0.1} {
+	# 社内用：Caddy が自分で証明書を作る（自動の証明書）。
+	# ブラウザの警告を消すには、Caddy の証明書（root.crt）を各 PC に入れる（README 参照）
+	tls internal
+
+	# 会社の証明書に替えるときは、上の 1 行を消して次の行を使う（./certs に証明書と鍵を置き、
+	# docker-compose.yml の caddy に「- ./certs:/certs:ro」を足す）
+	# tls /certs/cert.pem /certs/key.pem
+
+	reverse_proxy frontend:3000
+}
