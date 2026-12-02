@@ -1,5 +1,5 @@
 # docker compose up --build で、PostgreSQL・バックエンド・フロントエンド・https の入り口（Caddy）をまとめて起動する
-# 画面: https://localhost（ほかの PC からは https://<.env の SITE_ADDRESS に書いた IP や名前>）
+# 画面: https://localhost（ほかの PC からは https://<.env の SERVER_IP に書いたこの PC の IP>）
 # 画面 3000・API 8000 はこの PC の中だけ（http://localhost:3000、http://localhost:8000/docs）
 services:
   db:
@@ -45,7 +45,7 @@ services:
     # https の入り口。証明書を作り、画面（frontend）へ中継する。設定は ./Caddyfile
     image: caddy:2.8
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      SERVER_IP: ${SERVER_IP:-127.0.0.1}
     ports:
       - "80:80"
       - "443:443"

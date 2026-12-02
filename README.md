@@ -114,11 +114,11 @@ Docker で起動すると、**Caddy**（https の入り口）も一緒に起動�
 | ほかの PC から | https://<サーバー PC の IP>（例：https://192.168.1.23） |
 | このサーバー PC の中だけ（確認用） | http://localhost:3000（画面）・http://localhost:8000/docs（API） |
 
-1. `.env` の `SITE_ADDRESS` に、サーバー PC の IP アドレス（`ipconfig` の IPv4 アドレス）を足して、起動し直す
+1. `.env` の `SERVER_IP` に、サーバー PC の IP アドレス（`ipconfig` の Wi-Fi などの「IPv4 アドレス」）を書いて、`docker compose up -d` で起動し直す
    ```
-   SITE_ADDRESS=localhost, 192.168.1.23
+   SERVER_IP=192.168.1.23
    ```
-   書いた IP・名前ごとに Caddy が証明書を作ります。**書いていない IP で開くと https がつながりません**（IP が変わったら書き直す）
+   Caddy が localhost とこの IP の証明書を作ります。**IP が変わったら書き直して起動し直してください**（違う IP では https がつながらず、ERR_SSL_PROTOCOL_ERROR になります）
 2. ファイアウォールで **443（と 80）** を開ける（3000 は外に公開しないので不要。前に開けた 3000 のルールは消してよい）
    ```powershell
    New-NetFirewallRule -DisplayName "StudyPlan AI (https)" -Direction Inbound -Protocol TCP -LocalPort 80,443 -Action Allow -Profile Domain,Private
