@@ -10,6 +10,7 @@ import { MaterialCard } from "@/components/MaterialCard";
 import { Alert, Button, Card, Split } from "@/components/ui";
 import { WeekCalendar } from "@/components/WeekCalendar";
 import { api, fmtDate, topicColor, type Plan } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 
 export default function ProposalPage() {
   const { id } = useParams<{ id: string }>();
@@ -33,12 +34,12 @@ export default function ProposalPage() {
 
   return (
     <AppShell
-      crumb={<>新しいプランを作る ／ <b className="text-slate-900">3. 提案の確認</b></>}
+      crumb={<>{tr("新しいプランを作る ／")} <b className="text-slate-900">{tr("3. 提案の確認")}</b></>}
       actions={
         plan?.status === "proposed" && (
           <>
-            <Button variant="secondary" onClick={discard}>条件を変更</Button>
-            <Button onClick={confirm} disabled={busy}>このプランで確定</Button>
+            <Button variant="secondary" onClick={discard}>{tr("条件を変更")}</Button>
+            <Button onClick={confirm} disabled={busy}>{tr("このプランで確定")}</Button>
           </>
         )
       }
@@ -74,8 +75,7 @@ function Proposal({ plan }: { plan: Plan }) {
         <div className="flex min-w-0 flex-col gap-2">
           <h1 className="text-2xl font-bold">{plan.topic}</h1>
           <p className="text-sm text-slate-600">
-            {fmtDate(plan.start_date, false)}〜{fmtDate(plan.end_date, false)} ・ 学習できる日 {plan.availability.available_days} 日 ・ 1日
-            最大 {plan.hours_per_day}h ・ 合計 最大 {plan.availability.max_hours}h
+            {fmtDate(plan.start_date, false)}〜{fmtDate(plan.end_date, false)} {tr("・ 学習できる日 {0} 日 ・ 1日 最大 {1}h ・ 合計 最大 {2}h", plan.availability.available_days, plan.hours_per_day, plan.availability.max_hours)}
           </p>
           <div className="flex flex-wrap gap-2">
             {plan.topics.map((t) => (
@@ -84,12 +84,12 @@ function Proposal({ plan }: { plan: Plan }) {
                 <b>{t.name}</b>
                 {t.kind === "exam" ? (
                   <span className="text-slate-500">
-                    資格試験 ・ 試験日 {t.exam_date ? fmtDate(t.exam_date) : "―"} ・ 出題範囲 {t.areas.length} 分野
+                    {tr("資格試験 ・ 試験日 {0} ・ 出題範囲 {1} 分野", t.exam_date ? fmtDate(t.exam_date) : "―", t.areas.length)}
                   </span>
                 ) : (
                   <span className="text-slate-500">
-                    {t.purpose_label}
-                    {t.purpose_note && `（${t.purpose_note}）`} ・ 目安 Lv{t.current_level}→{t.target_level}
+                    {tr(t.purpose_label)}
+                    {t.purpose_note && tr("（{0}）", t.purpose_note)} {tr("・ 目安 Lv")}{t.current_level}→{t.target_level}
                   </span>
                 )}
               </span>
@@ -98,19 +98,19 @@ function Proposal({ plan }: { plan: Plan }) {
         </div>
         {note?.allocation && (
           <div className="flex w-full flex-col gap-1.5 lg:w-[400px] lg:shrink-0">
-            <span className="text-xs text-slate-500">AI が決めた配分</span>
+            <span className="text-xs text-slate-500">{tr("AI が決めた配分")}</span>
             <Split {...note.allocation} />
           </div>
         )}
       </div>
 
       {note?.check_passed ? (
-        <Alert tone="green" title="✓ チェック済み">
-          日付（学習できる時間帯がある日だけ）・各日の時間（その日の空き時間以内）・合計時間（{plan.availability.max_hours}h 以内）・教材の抜け漏れを確認しました
-          {note.retries > 0 && `（AI に ${note.retries} 回作り直してもらいました）`}
+        <Alert tone="green" title={tr("✓ チェック済み")}>
+          {tr("日付（学習できる時間帯がある日だけ）・各日の時間（その日の空き時間以内）・合計時間（{0}h 以内）・教材の抜け漏れを確認しました", plan.availability.max_hours)}
+          {note.retries > 0 && tr("（AI に {0} 回作り直してもらいました）", note.retries)}
         </Alert>
       ) : (
-        <Alert tone="orange" title="確認で問題が見つかりました">
+        <Alert tone="orange" title={tr("確認で問題が見つかりました")}>
           <ul className="list-disc pl-4">
             {note?.check_issues.map((i) => <li key={i}>{i}</li>)}
           </ul>
@@ -121,13 +121,13 @@ function Proposal({ plan }: { plan: Plan }) {
         .map((t) => {
           const missing = t.areas.filter((a) => a.planned_hours <= 0);
           return missing.length === 0 ? (
-            <Alert key={t.name} tone="green" title={`✓ ${t.name}：出題範囲 ${t.areas.length} 分野をすべて含みます`}>
-              {t.areas.map((a) => `${a.name} ${a.planned_hours}h`).join("・")}
-              {t.exam_date && `。試験日（${fmtDate(t.exam_date)}）より後には予定を入れていません`}
+            <Alert key={t.name} tone="green" title={tr("✓ {0}：出題範囲 {1} 分野をすべて含みます", t.name, t.areas.length)}>
+              {t.areas.map((a) => `${a.name} ${a.planned_hours}h`).join(tr("・"))}
+              {t.exam_date && tr("。試験日（{0}）より後には予定を入れていません", fmtDate(t.exam_date))}
             </Alert>
           ) : (
-            <Alert key={t.name} tone="orange" title={`${t.name}：スケジュールに入っていない分野があります`}>
-              {missing.map((a) => a.name).join("・")}
+            <Alert key={t.name} tone="orange" title={tr("{0}：スケジュールに入っていない分野があります", t.name)}>
+              {missing.map((a) => a.name).join(tr("・"))}
             </Alert>
           );
         })}
@@ -137,7 +137,7 @@ function Proposal({ plan }: { plan: Plan }) {
 
       <div className="flex flex-col gap-4 xl:flex-row">
         <div className="flex min-w-0 flex-col gap-2.5 xl:flex-[1.1]">
-          <h2 className="font-bold">おすすめ教材（{plan.materials.length}件）</h2>
+          <h2 className="font-bold">{tr("おすすめ教材（{0}件）", plan.materials.length)}</h2>
           {plan.topics.map((t) => {
             const list = plan.materials.filter((m) => m.topic === t.name);
             return (
@@ -145,7 +145,7 @@ function Proposal({ plan }: { plan: Plan }) {
                 {multi && (
                   <h3 className="mt-1 flex items-center gap-2 text-sm font-bold text-slate-700">
                     <span className={`h-2.5 w-2.5 rounded-full ${topicColor(plan, t.name)}`} />
-                    {t.name}（{list.length}件）
+                    {tr("{0}（{1}件）", t.name, list.length)}
                   </h3>
                 )}
                 {list.map((m) => <MaterialCard key={m.id} m={m} />)}
@@ -154,35 +154,35 @@ function Proposal({ plan }: { plan: Plan }) {
           })}
           {plan.materials.some((m) => m.status !== "approved") && (
             <Alert tone="purple">
-              「AI提案」の教材は、無料検索API（Tavily・Qiita・YouTube など）で集めた候補から AI が選んだもので、育成担当のレビュー前です。
+              {tr("「AI提案」の教材は、無料検索API（Tavily・Qiita・YouTube など）で集めた候補から AI が選んだもので、育成担当のレビュー前です。")}
             </Alert>
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-3 xl:flex-1">
           <Card className="flex flex-col gap-2.5 p-4">
-            <h2 className="font-bold">スケジュール</h2>
+            <h2 className="font-bold">{tr("スケジュール")}</h2>
             <WeekCalendar days={days} topics={legend} />
           </Card>
           {note && (
             <Card className="flex flex-col gap-2 border-violet-200 bg-violet-50/60 p-4">
-              <h2 className="font-bold text-violet-800">AI の判断 <span className="text-xs font-normal text-violet-600">（{note.provider === "demo" ? "デモ AI" : note.provider}）</span></h2>
+              <h2 className="font-bold text-violet-800">{tr("AI の判断")} <span className="text-xs font-normal text-violet-600">{tr("（")}{note.provider === "demo" ? tr("デモ AI") : note.provider}{tr("）")}</span></h2>
               <div className="flex flex-col gap-1.5 text-xs leading-relaxed text-violet-950">
-                {note.strategy && <span><b>単元の進め方：</b>{note.strategy}</span>}
+                {note.strategy && <span><b>{tr("単元の進め方：")}</b>{note.strategy}</span>}
                 {multi && note.topic_allocation.length > 0 && (
                   <span>
-                    <b>単元ごとの時間：</b>
-                    {note.topic_allocation.map((a) => `${a.topic} ${Math.round(a.hours * 100) / 100}h`).join("・")}
+                    <b>{tr("単元ごとの時間：")}</b>
+                    {note.topic_allocation.map((a) => `${a.topic} ${Math.round(a.hours * 100) / 100}h`).join(tr("・"))}
                   </span>
                 )}
-                <span><b>学ぶ順番：</b>{note.order_reason}</span>
-                <span><b>重点：</b>{note.focus}</span>
+                <span><b>{tr("学ぶ順番：")}</b>{note.order_reason}</span>
+                <span><b>{tr("重点：")}</b>{note.focus}</span>
                 {note.dropped.length > 0 && (
                   <span>
-                    <b>後回し・対象外：</b>
-                    {note.dropped.map((d) => `${d.title}（${d.reason}）`).join("、")}
+                    <b>{tr("後回し・対象外：")}</b>
+                    {note.dropped.map((d) => tr("{0}（{1}）", d.title, d.reason)).join("、")}
                   </span>
                 )}
-                {note.allocation && <span><b>予備：</b>{note.allocation.buffer}h（遅れたときのリスケ用）</span>}
+                {note.allocation && <span><b>{tr("予備：")}</b>{note.allocation.buffer}{tr("h（遅れたときのリスケ用）")}</span>}
               </div>
             </Card>
           )}

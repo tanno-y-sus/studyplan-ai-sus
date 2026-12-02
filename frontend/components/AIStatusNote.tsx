@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui";
 import { api, type AIStatus } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 
 const SEARCH_NAME: Record<string, string> = { demo: "デモ", tavily: "Tavily", qiita: "Qiita", youtube: "YouTube" };
 
@@ -24,29 +25,29 @@ export function AIStatusNote({ detail = false }: { detail?: boolean }) {
   return (
     <div className="flex flex-col gap-1 text-xs text-slate-600">
       <div className="flex items-center gap-2">
-        <span>使用中の AI</span>
-        <Badge tone={gemini ? "purple" : "gray"}>{gemini ? `Gemini（${status.model}）` : "デモ AI"}</Badge>
+        <span>{tr("使用中の AI")}</span>
+        <Badge tone={gemini ? "purple" : "gray"}>{gemini ? tr("Gemini（{0}）", status.model) : tr("デモ AI")}</Badge>
         {gemini && status.daily_limit !== null && (
           <span className="text-slate-500">
-            今日 {status.today_count ?? 0} / {status.daily_limit} 回
+            {tr("今日 {0} / {1} 回", status.today_count ?? 0, status.daily_limit)}
           </span>
         )}
       </div>
       {(detail || status.provider !== status.configured) && <span className="text-[11px] text-slate-500">{status.reason}</span>}
       <div className="flex flex-wrap items-center gap-2">
-        <span>教材の検索</span>
+        <span>{tr("教材の検索")}</span>
         {status.search.map((s) => (
           <Badge key={s} tone={s === "demo" ? "orange" : "blue"}>
-            {SEARCH_NAME[s] ?? s}
+            {tr(SEARCH_NAME[s] ?? s)}
           </Badge>
         ))}
       </div>
       {demoSearch && (
         <span className="text-[11px] text-orange-700">
-          デモ検索の教材は実在しない URL（example.com）です。.env の SEARCH_PROVIDERS で本物の検索に切り替えられます
+          {tr("デモ検索の教材は実在しない URL（example.com）です。.env の SEARCH_PROVIDERS で本物の検索に切り替えられます")}
         </span>
       )}
-      {detail && status.search_missing.map((m) => <span key={m} className="text-[11px] text-slate-500">使えない検索：{m}</span>)}
+      {detail && status.search_missing.map((m) => <span key={m} className="text-[11px] text-slate-500">{tr("使えない検索：")}{m}</span>)}
     </div>
   );
 }

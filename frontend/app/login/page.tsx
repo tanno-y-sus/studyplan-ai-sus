@@ -9,6 +9,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AuthCard, Field } from "@/components/AuthCard";
 import { Alert, Button } from "@/components/ui";
 import { api, type AuthConfig, type User } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function LoginPage() {
   useEffect(() => {
     api<AuthConfig>("/auth/config")
       .then(setConfig)
-      .catch(() => setError("サーバーに接続できません。バックエンド（既定は http://localhost:8000）が起動しているか確認してください"));
+      .catch(() => setError(tr("サーバーに接続できません。バックエンド（既定は http://localhost:8000）が起動しているか確認してください")));
   }, []);
 
   const submit = async (e: FormEvent) => {
@@ -35,7 +36,7 @@ export default function LoginPage() {
       });
       router.push(user.role === "member" ? "/" : "/mentor");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ログインできませんでした");
+      setError(err instanceof Error ? err.message : tr("ログインできませんでした"));
       setBusy(false);
     }
   };
@@ -45,22 +46,22 @@ export default function LoginPage() {
       title="StudyPlan AI"
       lead={
         <>
-          待機期間を、計画的な学習期間に。
+          {tr("待機期間を、計画的な学習期間に。")}
           <br />
-          学びたい技術を入力するだけで、教材と日程を提案します。
+          {tr("学びたい技術を入力するだけで、教材と日程を提案します。")}
         </>
       }
     >
       {config?.first_user && (
-        <Alert tone="blue" title="はじめての方へ">
-          まだ誰も登録していません。<Link href="/register" className="font-bold underline">新規登録</Link>した最初の人が管理者になります
+        <Alert tone="blue" title={tr("はじめての方へ")}>
+          {tr("まだ誰も登録していません。")}<Link href="/register" className="font-bold underline">{tr("新規登録")}</Link>{tr("した最初の人が管理者になります")}
         </Alert>
       )}
       {error && <Alert tone="red">{error}</Alert>}
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label="メールアドレス" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label={tr("メールアドレス")} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field
-          label="パスワード"
+          label={tr("パスワード")}
           type="password"
           autoComplete="current-password"
           required
@@ -68,14 +69,14 @@ export default function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         <Button type="submit" className="h-12 w-full text-[15px]" disabled={busy}>
-          {busy ? "ログイン中…" : "ログイン"}
+          {busy ? tr("ログイン中…") : tr("ログイン")}
         </Button>
       </form>
       <div className="flex flex-col items-center gap-1 text-sm text-slate-600">
         <span>
-          はじめての方は <Link href="/register" className="font-bold text-blue-600 hover:underline">新規登録</Link>
+          {tr("はじめての方は")} <Link href="/register" className="font-bold text-blue-600 hover:underline">{tr("新規登録")}</Link>
         </span>
-        <span className="text-xs text-slate-500">パスワードを忘れたときは、管理者に仮パスワードの発行を依頼してください</span>
+        <span className="text-xs text-slate-500">{tr("パスワードを忘れたときは、管理者に仮パスワードの発行を依頼してください")}</span>
       </div>
     </AuthCard>
   );

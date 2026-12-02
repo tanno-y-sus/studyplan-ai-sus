@@ -2,10 +2,17 @@
 
 import type { InputHTMLAttributes, ReactNode } from "react";
 
+import { LanguageSwitcher } from "@/components/LanguageProvider";
+
 export function AuthCard({ title, lead, children }: { title: string; lead?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 to-[#F5F7FB] px-4 py-10">
       <div className="flex w-full max-w-[440px] flex-col gap-6 rounded-xl border border-slate-200 bg-white p-8 shadow-[0_12px_40px_rgba(15,23,42,0.08)] sm:p-10">
+        <div className="-mb-3 flex justify-end">
+          <div className="w-40">
+            <LanguageSwitcher />
+          </div>
+        </div>
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-xl font-bold text-white">SP</span>
           <h1 className="text-2xl font-bold">{title}</h1>

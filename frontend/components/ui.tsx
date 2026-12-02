@@ -1,6 +1,7 @@
 // 画面で共通に使う部品（Figma UI案 v0.2 の配色：青＝通常・カタログ、紫＝AI、緑＝復習・完了、オレンジ＝遅れ・警告）
 
 import type { ReactNode } from "react";
+import { tr } from "@/lib/i18n";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>{children}</div>;
@@ -90,9 +91,9 @@ export function Split({ learn, review, buffer }: { learn: number; review: number
         <span className="bg-slate-400" style={{ width: `${(buffer / total) * 100}%` }} />
       </div>
       <div className="flex gap-4 text-xs text-slate-600">
-        <Legend color="bg-blue-500">学習 {learn}h</Legend>
-        <Legend color="bg-green-500">復習 {review}h</Legend>
-        <Legend color="bg-slate-400">予備 {buffer}h</Legend>
+        <Legend color="bg-blue-500">{tr("学習")} {learn}h</Legend>
+        <Legend color="bg-green-500">{tr("復習")} {review}h</Legend>
+        <Legend color="bg-slate-400">{tr("予備")} {buffer}h</Legend>
       </div>
     </div>
   );
