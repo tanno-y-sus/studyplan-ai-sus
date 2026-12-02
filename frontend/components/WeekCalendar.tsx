@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Legend } from "@/components/ui";
 import { fmtDate } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 
 interface CalTask {
   title: string;
@@ -56,16 +57,16 @@ export function WeekCalendar({ days, topics }: { days: { date: string; tasks: Ca
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <div className="flex items-center gap-1">
           <button disabled={current === 0} onClick={() => setPage(current - 1)} className="whitespace-nowrap px-2 py-1 disabled:opacity-30">
-            ◀ 前へ
+            {tr("◀ 前へ")}
           </button>
           <span className="whitespace-nowrap">
-            {view[0] && `${fmtDate(view[0].date, false)}〜${fmtDate(view[view.length - 1].date, false)}`}（{current + 1}/{pages}）
+            {view[0] && `${fmtDate(view[0].date, false)}〜${fmtDate(view[view.length - 1].date, false)}`}{tr("（")}{current + 1}/{pages}{tr("）")}
           </span>
           <button disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="whitespace-nowrap px-2 py-1 disabled:opacity-30">
-            次へ ▶
+            {tr("次へ ▶")}
           </button>
         </div>
-        <div className="flex overflow-hidden rounded-lg border border-slate-200" role="group" aria-label="表示の切り替え">
+        <div className="flex overflow-hidden rounded-lg border border-slate-200" role="group" aria-label={tr("表示の切り替え")}>
           {(["calendar", "list"] as const).map((m) => (
             <button
               key={m}
@@ -73,7 +74,7 @@ export function WeekCalendar({ days, topics }: { days: { date: string; tasks: Ca
               aria-pressed={(m === "list") === list}
               className={`px-2.5 py-1 ${(m === "list") === list ? "bg-slate-800 text-white" : "bg-white text-slate-600"}`}
             >
-              {m === "calendar" ? "カレンダー" : "リスト"}
+              {m === "calendar" ? tr("カレンダー") : tr("リスト")}
             </button>
           ))}
         </div>
@@ -87,7 +88,7 @@ export function WeekCalendar({ days, topics }: { days: { date: string; tasks: Ca
               <div key={d.date} className="rounded-lg border border-slate-200 bg-white">
                 <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-xs">
                   <b className="text-slate-700">{fmtDate(d.date)}</b>
-                  <span className="text-slate-500">合計 {Math.round(total * 100) / 100}h</span>
+                  <span className="text-slate-500">{tr("合計")} {Math.round(total * 100) / 100}h</span>
                 </div>
                 <ul className="flex flex-col">
                   {d.tasks.map((t, i) => (
@@ -97,7 +98,7 @@ export function WeekCalendar({ days, topics }: { days: { date: string; tasks: Ca
                     >
                       {t.topicColor && <span className={`h-2 w-2 shrink-0 rounded-full ${t.topicColor}`} title={t.topic ?? undefined} />}
                       <span className={`min-w-0 flex-1 break-words ${t.done ? "line-through" : ""}`}>{t.title}</span>
-                      <span className="shrink-0 text-[11px] text-slate-500">{TYPE_NAME[t.type] ?? t.type}</span>
+                      <span className="shrink-0 text-[11px] text-slate-500">{tr(TYPE_NAME[t.type] ?? t.type)}</span>
                       <span className="w-10 shrink-0 text-right text-xs font-bold">{t.hours}h</span>
                     </li>
                   ))}
@@ -128,10 +129,10 @@ export function WeekCalendar({ days, topics }: { days: { date: string; tasks: Ca
       )}
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-        <Legend color="bg-blue-600">学習</Legend>
-        <Legend color="bg-green-700">復習</Legend>
-        <Legend color="bg-violet-600">動画・演習</Legend>
-        <Legend color="bg-slate-400">予備</Legend>
+        <Legend color="bg-blue-600">{tr("学習")}</Legend>
+        <Legend color="bg-green-700">{tr("復習")}</Legend>
+        <Legend color="bg-violet-600">{tr("動画・演習")}</Legend>
+        <Legend color="bg-slate-400">{tr("予備")}</Legend>
         {topics && topics.length > 1 &&
           topics.map((t) => (
             <span key={t.name} className="flex items-center gap-1.5">

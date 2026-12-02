@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { LanguageSwitcher } from "@/components/LanguageProvider";
 import { api, ROLE_LABEL, type User } from "@/lib/api";
+import { tr } from "@/lib/i18n";
 
 const UserContext = createContext<User | null>(null);
 export const useUser = () => useContext(UserContext);
@@ -25,7 +27,7 @@ export function AppShell({ children, crumb, actions }: { children: ReactNode; cr
       .catch(() => router.replace("/login"));
   }, [router]);
 
-  if (!user) return <div className="p-10 text-sm text-slate-500">読み込み中…</div>;
+  if (!user) return <div className="p-10 text-sm text-slate-500">{tr("読み込み中…")}</div>;
 
   return (
     <UserContext.Provider value={user}>
@@ -37,7 +39,7 @@ export function AppShell({ children, crumb, actions }: { children: ReactNode; cr
         {menuOpen && (
           <div className="fixed inset-0 z-30 flex md:hidden">
             <Sidebar user={user} />
-            <button className="flex-1 bg-slate-900/45" aria-label="メニューを閉じる" onClick={() => setMenuOpen(false)} />
+            <button className="flex-1 bg-slate-900/45" aria-label={tr("メニューを閉じる")} onClick={() => setMenuOpen(false)} />
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
@@ -45,7 +47,7 @@ export function AppShell({ children, crumb, actions }: { children: ReactNode; cr
             <div className="flex min-w-0 items-center gap-3 text-sm text-slate-500">
               <button
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-slate-700 md:hidden"
-                aria-label="メニューを開く"
+                aria-label={tr("メニューを開く")}
                 onClick={() => setMenuOpen(true)}
               >
                 ☰
@@ -71,32 +73,35 @@ function Sidebar({ user }: { user: User }) {
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-sm">SP</span>
         StudyPlan AI
       </div>
-      <NavItem href="/" active={pathname === "/"}>ダッシュボード</NavItem>
-      <NavItem href="/plans/new" active={pathname === "/plans/new"}>新しいプランを作る</NavItem>
-      <NavItem href="/plans" active={pathname.startsWith("/plans") && pathname !== "/plans/new"}>マイプラン</NavItem>
+      <NavItem href="/" active={pathname === "/"}>{tr("ダッシュボード")}</NavItem>
+      <NavItem href="/plans/new" active={pathname === "/plans/new"}>{tr("新しいプランを作る")}</NavItem>
+      <NavItem href="/plans" active={pathname.startsWith("/plans") && pathname !== "/plans/new"}>{tr("マイプラン")}</NavItem>
       {isStaff && (
         <>
-          <div className="px-3 pb-1.5 pt-4 text-[11px] tracking-wider text-slate-500">育成担当</div>
-          <NavItem href="/mentor" active={pathname === "/mentor"}>メンバー進捗</NavItem>
-          <NavItem href="/review" active={pathname === "/review"}>AI提案レビュー</NavItem>
+          <div className="px-3 pb-1.5 pt-4 text-[11px] tracking-wider text-slate-500">{tr("育成担当")}</div>
+          <NavItem href="/mentor" active={pathname === "/mentor"}>{tr("メンバー進捗")}</NavItem>
+          <NavItem href="/review" active={pathname === "/review"}>{tr("AI提案レビュー")}</NavItem>
         </>
       )}
       {user.role === "admin" && (
         <>
-          <div className="px-3 pb-1.5 pt-4 text-[11px] tracking-wider text-slate-500">管理者</div>
-          <NavItem href="/admin/users" active={pathname === "/admin/users"}>ユーザー管理</NavItem>
+          <div className="px-3 pb-1.5 pt-4 text-[11px] tracking-wider text-slate-500">{tr("管理者")}</div>
+          <NavItem href="/admin/users" active={pathname === "/admin/users"}>{tr("ユーザー管理")}</NavItem>
         </>
       )}
-      <div className="px-3 pb-1.5 pt-4 text-[11px] tracking-wider text-slate-500">アカウント</div>
-      <NavItem href="/settings" active={pathname === "/settings"}>アカウント設定</NavItem>
-      <div className="mt-auto flex items-center gap-2.5 border-t border-slate-800 p-3 text-sm">
+      <div className="px-3 pb-1.5 pt-4 text-[11px] tracking-wider text-slate-500">{tr("アカウント")}</div>
+      <NavItem href="/settings" active={pathname === "/settings"}>{tr("アカウント設定")}</NavItem>
+      <div className="mt-auto px-3 pb-3">
+        <LanguageSwitcher dark />
+      </div>
+      <div className="flex items-center gap-2.5 border-t border-slate-800 p-3 text-sm">
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-white">
           {user.name.slice(0, 1)}
         </span>
         <div className="flex-1">
           {user.name}
           <br />
-          <span className="text-xs text-slate-500">{ROLE_LABEL[user.role]}</span>
+          <span className="text-xs text-slate-500">{tr(ROLE_LABEL[user.role])}</span>
         </div>
         <button
           className="text-xs text-slate-400 hover:text-white"
@@ -105,7 +110,7 @@ function Sidebar({ user }: { user: User }) {
             router.push("/login");
           }}
         >
-          ログアウト
+          {tr("ログアウト")}
         </button>
       </div>
     </aside>

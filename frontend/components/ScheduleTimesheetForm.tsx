@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui";
+import { tr } from "@/lib/i18n";
 
 export const WORK_START = 9;
 export const WORK_END = 18;
@@ -173,26 +174,26 @@ export function ScheduleTimesheetForm({ startDate, endDate, days, value, onChang
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs leading-relaxed text-slate-600">
-        平日の <b>9:00〜18:00</b> は、はじめから「学習できる」になっています。会議や作業など
-        <b>学習できない時間だけ</b>、表をドラッグ（またはクリック）して「予定あり」にしてください。予定ありの上をもう一度なぞると消せます。
+        {tr("平日の")} <b>9:00〜18:00</b> {tr("は、はじめから「学習できる」になっています。会議や作業など")}
+        <b>{tr("学習できない時間だけ")}</b>{tr("、表をドラッグ（またはクリック）して「予定あり」にしてください。予定ありの上をもう一度なぞると消せます。")}
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <Button variant="secondary" className="h-8 px-2 text-xs" disabled={weekStart <= firstWeek} onClick={() => setWeekStart(addDays(weekStart, -7))}>
-            ◀ 前の週
+            {tr("◀ 前の週")}
           </Button>
           <span className="min-w-[7.5rem] text-center text-sm font-bold">
             {md(week[0])}〜{md(week[6])}
           </span>
           <Button variant="secondary" className="h-8 px-2 text-xs" disabled={weekStart >= lastWeek} onClick={() => setWeekStart(addDays(weekStart, 7))}>
-            次の週 ▶
+            {tr("次の週 ▶")}
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
-          <Legend className="border border-slate-300 bg-white">学習できる</Legend>
-          <Legend className="bg-blue-600">予定あり</Legend>
-          <Legend className="bg-slate-200">定時外・休み</Legend>
+          <Legend className="border border-slate-300 bg-white">{tr("学習できる")}</Legend>
+          <Legend className="bg-blue-600">{tr("予定あり")}</Legend>
+          <Legend className="bg-slate-200">{tr("定時外・休み")}</Legend>
         </div>
       </div>
 
@@ -217,23 +218,23 @@ export function ScheduleTimesheetForm({ startDate, endDate, days, value, onChang
               <div key={date} className="flex flex-col items-center gap-0.5 border-b border-l border-slate-200 bg-slate-50 px-0.5 py-1.5 text-center">
                 <span className={`font-bold leading-tight ${wd === 0 || day?.holiday ? "text-red-600" : wd === 6 ? "text-blue-700" : "text-slate-700"}`}>
                   {md(date)}
-                  <span className="block sm:inline">（{WEEKDAYS[wd]}）</span>
+                  <span className="block sm:inline">{tr("（")}{tr(WEEKDAYS[wd])}{tr("）")}</span>
                 </span>
                 {!inPeriod ? (
-                  <span className="text-[10px] text-slate-400">期間外</span>
+                  <span className="text-[10px] text-slate-400">{tr("期間外")}</span>
                 ) : (
                   <>
                     <span className="h-3.5 truncate text-[10px] text-slate-500">{day.holiday ?? ""}</span>
                     <span className={`text-[10px] font-bold ${study ? "text-blue-700" : "text-slate-400"}`}>
-                      {study ? `${dayHours(date, busy)}h` : "休み"}
+                      {study ? `${dayHours(date, busy)}h` : tr("休み")}
                     </span>
                     {day.workday ? (
                       <button type="button" onClick={() => toggleAllDay(date)} className="rounded px-1 text-[10px] text-slate-500 hover:bg-slate-200">
-                        {WORK_SLOTS.every(([h, m]) => busy.has(slotKey(date, h, m))) ? "戻す" : "終日予定"}
+                        {WORK_SLOTS.every(([h, m]) => busy.has(slotKey(date, h, m))) ? tr("戻す") : tr("終日予定")}
                       </button>
                     ) : (
                       <button type="button" onClick={() => toggleExtraDay(date)} className="rounded px-1 text-[10px] text-blue-600 hover:bg-blue-50">
-                        {extra.has(date) ? "休みに" : "学習する"}
+                        {extra.has(date) ? tr("休みに") : tr("学習する")}
                       </button>
                     )}
                   </>
@@ -267,14 +268,14 @@ export function ScheduleTimesheetForm({ startDate, endDate, days, value, onChang
                   <div
                     key={date}
                     data-slot={key}
-                    title={`${md(date)} ${pad(hour)}:${pad(minute)} ${isBusy ? "予定あり" : "学習できる"}`}
+                    title={`${md(date)} ${pad(hour)}:${pad(minute)} ${isBusy ? tr("予定あり") : tr("学習できる")}`}
                     className={`h-5 cursor-pointer border-l border-slate-200 px-0.5 ${border} ${isBusy ? "" : "bg-white hover:bg-blue-50"}`}
                   >
                     {isBusy && (
                       <div
                         className={`bg-blue-600 px-1 text-[10px] font-bold leading-5 text-white ${prevBusy ? "-mt-px h-[calc(100%+1px)]" : "h-full rounded-t"} ${nextBusy ? "" : "rounded-b"}`}
                       >
-                        {prevBusy ? "" : "予定あり"}
+                        {prevBusy ? "" : tr("予定あり")}
                       </div>
                     )}
                   </div>
@@ -286,20 +287,20 @@ export function ScheduleTimesheetForm({ startDate, endDate, days, value, onChang
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2.5 text-xs">
-        <span className="font-bold">毎日の予定</span>
-        <select value={repFrom} onChange={(e) => setRepFrom(e.target.value)} className="h-8 rounded border border-slate-300 px-1" aria-label="毎日の予定の開始">
+        <span className="font-bold">{tr("毎日の予定")}</span>
+        <select value={repFrom} onChange={(e) => setRepFrom(e.target.value)} className="h-8 rounded border border-slate-300 px-1" aria-label={tr("毎日の予定の開始")}>
           {timeOptions.slice(0, -1).map((t) => <option key={t}>{t}</option>)}
         </select>
         〜
-        <select value={repTo} onChange={(e) => setRepTo(e.target.value)} className="h-8 rounded border border-slate-300 px-1" aria-label="毎日の予定の終了">
+        <select value={repTo} onChange={(e) => setRepTo(e.target.value)} className="h-8 rounded border border-slate-300 px-1" aria-label={tr("毎日の予定の終了")}>
           {timeOptions.slice(1).map((t) => <option key={t}>{t}</option>)}
         </select>
         <Button variant="secondary" className="h-8 px-2 text-xs" disabled={repTo <= repFrom} onClick={addRepeating}>
-          学習日すべてに入れる
+          {tr("学習日すべてに入れる")}
         </Button>
-        <span className="text-slate-500">（昼休み・定例会議など）</span>
+        <span className="text-slate-500">{tr("（昼休み・定例会議など）")}</span>
         <button type="button" onClick={clearAll} className="ml-auto text-red-600 hover:underline">
-          予定をすべて消す
+          {tr("予定をすべて消す")}
         </button>
       </div>
     </div>

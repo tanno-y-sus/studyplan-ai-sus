@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 // バックエンド（FastAPI）とのやり取り。
 // ログイン状態は HttpOnly の Cookie（サーバーが発行。画面の JavaScript からは読めない）で、同じオリジンなので自動で送られる。
 
@@ -194,7 +195,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   headers.set("Content-Type", "application/json");
   const res = await fetch(`${API_BASE}${path}`, { credentials: "same-origin", ...init, headers });
   if (!res.ok) {
-    let message = `エラーが発生しました（${res.status}）`;
+    let message = tr("エラーが発生しました（{0}）", res.status);
     let suggestions: string[] = [];
     try {
       const body = await res.json();
@@ -208,8 +209,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       // 本文が JSON でない＝バックエンドまで届かなかった（中継の待ち時間切れ・サーバー停止など）
       if (res.status >= 500) {
         message =
-          `サーバーにつながらないか、応答に時間がかかりすぎました（${res.status}）。` +
-          "少し待ってからもう一度お試しください。プランの作成中だった場合は、先にマイプランに提案ができていないか確認してください";
+          tr("サーバーにつながらないか、応答に時間がかかりすぎました（{0}）。", res.status) +
+          tr("少し待ってからもう一度お試しください。プランの作成中だった場合は、先にマイプランに提案ができていないか確認してください");
       }
     }
     throw new ApiError(message, res.status, suggestions);
@@ -229,9 +230,9 @@ export function topicColor(plan: { topics: { name: string }[] }, name: string | 
 export function levelSummary(topics: PlanTopic[]): string {
   return topics
     .map((t) =>
-      t.kind === "exam" ? `${t.name}（試験 ${t.exam_date ? fmtDate(t.exam_date, false) : "―"}）` : `${t.name} Lv${t.current_level}→${t.target_level}`,
+      t.kind === "exam" ? tr("{0}（試験 {1}）", t.name, t.exam_date ? fmtDate(t.exam_date, false) : "―") : `${t.name} Lv${t.current_level}→${t.target_level}`,
     )
-    .join(" ・ ");
+    .join(tr(" ・ "));
 }
 
 export interface ExamArea {
@@ -273,7 +274,7 @@ const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 export function fmtDate(iso: string, withWeek = true): string {
   const d = new Date(`${iso}T00:00:00`);
   const s = `${d.getMonth() + 1}/${d.getDate()}`;
-  return withWeek ? `${s}（${WEEK[d.getDay()]}）` : s;
+  return withWeek ? tr("{0}（{1}）", s, tr(WEEK[d.getDay()])) : s;
 }
 
 export function hours(h: number): string {
