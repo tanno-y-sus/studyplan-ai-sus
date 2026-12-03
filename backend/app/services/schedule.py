@@ -8,10 +8,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from app.ai.base import AIError, AIProvider, AIUnavailable
+from app.ai.base import AIError, AIProvider, AITooLong, AIUnavailable
 from app.config import settings
 from app.schemas import AIReschedule, AISchedule, RescheduleContext, ScheduleContext
 from app.services.validator import ExamRule, validate_days
+
+# 回答が長すぎて途中で切れたとき、作り直しの依頼に入れる指示
+TOO_LONG_FEEDBACK = (
+    "前回の回答は長すぎて途中で切れました。期間全体を入れたまま、回答を短くしてください："
+    "同じ日の同じ教材の続きのタスクは1つにまとめ、title は短く、説明（reason など）は1文にする"
+)
+# 作り直しても切れたときに画面に出す文
+TOO_LONG_MESSAGE = (
+    "期間が長く、AI の回答が長くなりすぎてスケジュールを作れませんでした。"
+    "期間を短くするか、単元を減らしてもう一度お試しください"
+)
 
 
 @dataclass
@@ -19,6 +30,7 @@ class ScheduleResult:
     schedule: AISchedule | None
     issues: list[str] = field(default_factory=list)
     retries: int = 0
+    too_long: bool = False  # 回答が長すぎて切れたまま終わった
 
     @property
     def passed(self) -> bool:
@@ -52,6 +64,12 @@ def generate_with_checks(
             schedule = ai.generate_schedule(ctx)
         except AIUnavailable:
             raise
+        except AITooLong:
+            last = ScheduleResult(
+                schedule=last.schedule, issues=[TOO_LONG_MESSAGE], retries=attempt, too_long=True
+            )
+            ctx = ctx.model_copy(update={"feedback": [TOO_LONG_FEEDBACK]})
+            continue
         except AIError as e:
             last = ScheduleResult(schedule=last.schedule, issues=[str(e)], retries=attempt)
             ctx = ctx.model_copy(update={"feedback": [str(e)]})
@@ -90,6 +108,10 @@ def reschedule_with_checks(
             plan = ai.reschedule(ctx)
         except AIUnavailable:
             raise
+        except AITooLong:
+            last = RescheduleResult(plan=last.plan, issues=[TOO_LONG_MESSAGE], retries=attempt)
+            ctx = ctx.model_copy(update={"feedback": [TOO_LONG_FEEDBACK]})
+            continue
         except AIError as e:
             last = RescheduleResult(plan=last.plan, issues=[str(e)], retries=attempt)
             ctx = ctx.model_copy(update={"feedback": [str(e)]})

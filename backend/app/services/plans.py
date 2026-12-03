@@ -38,7 +38,7 @@ from app.schemas import (
 from app.services.calendar import count_all_days
 from app.services.materials import materials_for_topic
 from app.services.normalize import resolve_topic
-from app.services.schedule import generate_with_checks, reschedule_with_checks
+from app.services.schedule import TOO_LONG_MESSAGE, generate_with_checks, reschedule_with_checks
 from app.services.skills import checklist_for, exam_areas_for, levels_from_checks
 
 
@@ -168,6 +168,9 @@ def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Pl
         materials=[material_info(m, 0, 0) for m in materials],
     )
     result = generate_with_checks(ai, ctx)
+    if result.schedule is None and result.too_long:
+        # 期間が長すぎて AI の回答が切れ続けた：プランは保存せず、画面に理由を返す（422）
+        raise ValueError(TOO_LONG_MESSAGE)
 
     plan = Plan(
         user_id=user.id,

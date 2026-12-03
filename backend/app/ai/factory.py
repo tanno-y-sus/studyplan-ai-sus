@@ -47,5 +47,10 @@ def get_ai(db: Session, cfg: Settings = settings) -> AIProvider:
                     f"Gemini の1日の利用上限（GEMINI_DAILY_LIMIT={cfg.gemini_daily_limit}回）に達しました。明日以降にやり直してください"
                 ) from e
 
-        return GeminiAI(cfg.gemini_api_key, cfg.gemini_model, on_call=on_call)
+        return GeminiAI(
+            cfg.gemini_api_key,
+            cfg.gemini_model,
+            on_call=on_call,
+            max_output_tokens=cfg.gemini_max_output_tokens,
+        )
     return DemoAI()
