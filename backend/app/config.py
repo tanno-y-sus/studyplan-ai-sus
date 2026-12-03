@@ -56,6 +56,10 @@ class Settings:
     gemini_api_key: str | None = field(default_factory=lambda: os.getenv("GEMINI_API_KEY"))
     gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"))
     gemini_daily_limit: int = field(default_factory=lambda: int(os.getenv("GEMINI_DAILY_LIMIT", "500")))
+    # 1回の回答の長さの上限（トークン）。期間が長いとスケジュールの回答が長くなるので大きめにする
+    gemini_max_output_tokens: int = field(
+        default_factory=lambda: int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "32768"))
+    )
 
     # 検索: demo / tavily / qiita / youtube を優先順に並べる
     search_providers: list[str] = field(

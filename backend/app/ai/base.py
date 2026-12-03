@@ -21,6 +21,10 @@ class AIError(Exception):
     """AI の呼び出し失敗、または決まった形式で返ってこなかった場合。"""
 
 
+class AITooLong(AIError):
+    """AI の回答が出力の上限に達して途中で切れた場合（期間が長く、日別のタスクが多いときに起きる）。"""
+
+
 class AIUnavailable(AIError):
     """AI を使えない場合（通信できない・キーが正しくない・無料枠の上限・一時的な障害）。
 

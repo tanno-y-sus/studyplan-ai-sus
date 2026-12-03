@@ -15,7 +15,7 @@ from typing import TypeVar
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from app.ai.base import AIError, AIUnavailable
+from app.ai.base import AIError, AITooLong, AIUnavailable
 from app.schemas import (
     AIReschedule,
     AISchedule,
@@ -48,11 +48,14 @@ class GeminiAI:
         *,
         on_call: Callable[[], None] | None = None,
         client: httpx.Client | None = None,
+        max_output_tokens: int = 32768,
     ) -> None:
         self.api_key = api_key
         self.model = model
         self.on_call = on_call  # 利用回数の記録（上限なら例外を出す）
-        self.client = client or httpx.Client(timeout=60)
+        self.max_output_tokens = max_output_tokens
+        # 期間が長いとスケジュールの回答に時間がかかるので、待ち時間を長めにする
+        self.client = client or httpx.Client(timeout=120)
 
     # ------------------------------------------------------------------ 共通
     def _ask(self, prompt: str, model_cls: type[T]) -> T:
@@ -67,7 +70,11 @@ class GeminiAI:
                     "parts": [{"text": f"{prompt}\n\n# 返す JSON の形式（JSON Schema）\n{schema}"}],
                 }
             ],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "temperature": 0.2,
+                "maxOutputTokens": self.max_output_tokens,
+            },
         }
         data = self._post(API_URL.format(model=self.model), body)
         text = extract_text(data)
@@ -181,6 +188,7 @@ class GeminiAI:
             "各タスクの area に分野名を areas の name と同じ文字列で入れる。その単元のタスクは exam_date（試験日）より後に"
             "入れない。試験日前の2〜3割の期間に、過去問演習・模擬試験（type=exercise）と弱い分野の復習を入れる\n"
             "時間は 0.25 時間単位にしてください。\n"
+            + COMPACT
             + _feedback(ctx.feedback)
             + f"# 学習条件と教材\n{ctx.model_dump_json()}"
         )
@@ -193,6 +201,7 @@ class GeminiAI:
             "収まらないものは dropped に理由と一緒に書き、advice に本人へのひとことを書いてください。"
             "deadlines にある教材（資格試験）のタスクは、その date（試験日）より後に入れないでください。"
             "タスクの area はそのまま残してください。\n"
+            + COMPACT
             + _feedback(ctx.feedback)
             + f"# 状況\n{ctx.model_dump_json()}"
         )
@@ -248,8 +257,15 @@ def extract_text(data: dict) -> str:
             raise AIError("Gemini が安全上の理由で回答を止めました")
         raise AIError(f"Gemini の回答が空でした（{finish or '理由不明'}）")
     if finish == "MAX_TOKENS":
-        raise AIError("Gemini の回答が長すぎて途中で切れました")
+        raise AITooLong("Gemini の回答が長すぎて途中で切れました")
     return text
+
+
+# 期間が長いと日別のタスクが多くなり、回答が長すぎて途中で切れることがある。回答を短く保つための指示
+COMPACT = (
+    "回答は短くしてください：同じ日の同じ教材・同じ種類の続きのタスクは1つにまとめる。"
+    "title は30文字程度まで。reason・strategy・order_reason・focus などの説明は1〜2文。\n"
+)
 
 
 def _feedback(items: list[str]) -> str:
