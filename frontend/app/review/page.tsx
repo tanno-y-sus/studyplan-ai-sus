@@ -119,7 +119,18 @@ export default function ReviewPage() {
                         <td className="px-3 py-3">
                           <b>{m.title}</b> {m.supplementary && <Badge tone="gray">{tr("補助")}</Badge>}
                           <br />
-                          {m.url && <span className="text-xs text-slate-500">{m.url}</span>}
+                          {m.url && /^https?:\/\//i.test(m.url) ? (
+                            <a
+                              href={m.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="break-all text-xs text-blue-600 underline hover:text-blue-800"
+                            >
+                              {m.url}
+                            </a>
+                          ) : (
+                            m.url && <span className="text-xs text-slate-500">{m.url}</span>
+                          )}
                           {m.comment && <p className="mt-1 text-xs text-slate-600">{m.comment}</p>}
                           {m.sections.length > 0 && (
                             <p className="mt-1 text-xs text-slate-500">
