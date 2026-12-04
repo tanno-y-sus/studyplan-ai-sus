@@ -81,7 +81,7 @@ def _purpose_text(purpose: str, note: str | None) -> str:
     return f"{label}（{note}）" if note else label
 
 
-def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Plan:
+def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider, language: str = "ja") -> Plan:
     # 時間帯（30分ごと）の「利用可」から、日ごとに学習できる時間を出す
     daily = data.daily_hours()
     available_dates_list = list(daily)
@@ -166,6 +166,7 @@ def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Pl
         available_dates=available_dates_list,
         daily_hours=daily,
         materials=[material_info(m, 0, 0) for m in materials],
+        language=language,
     )
     result = generate_with_checks(ai, ctx)
     if result.schedule is None and result.too_long:
@@ -373,7 +374,9 @@ def to_summary(plan: Plan) -> PlanSummary:
 # ---------------------------------------------------------------- リスケ（02-6）
 
 
-def reschedule_preview(plan: Plan, ai: AIProvider, today: dt.date | None = None) -> ReschedulePreview:
+def reschedule_preview(
+    plan: Plan, ai: AIProvider, today: dt.date | None = None, language: str = "ja"
+) -> ReschedulePreview:
     today = today or settings.today()
     pending = [t for t in plan.tasks if t.status == "todo"]
     daily = {d: h for d, h in plan_daily_hours(plan).items() if d >= max(today, plan.start_date)}
@@ -399,6 +402,7 @@ def reschedule_preview(plan: Plan, ai: AIProvider, today: dt.date | None = None)
             for pt in plan.plan_topics
             if pt.kind == "exam" and pt.exam_date
         ],
+        language=language,
     )
     result = reschedule_with_checks(ai, ctx)
     days = result.plan.days if result.plan else []

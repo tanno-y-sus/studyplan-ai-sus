@@ -189,6 +189,7 @@ class GeminiAI:
             "入れない。試験日前の2〜3割の期間に、過去問演習・模擬試験（type=exercise）と弱い分野の復習を入れる\n"
             "時間は 0.25 時間単位にしてください。\n"
             + COMPACT
+            + _language_rule(ctx.language)
             + _feedback(ctx.feedback)
             + f"# 学習条件と教材\n{ctx.model_dump_json()}"
         )
@@ -202,6 +203,7 @@ class GeminiAI:
             "deadlines にある教材（資格試験）のタスクは、その date（試験日）より後に入れないでください。"
             "タスクの area はそのまま残してください。\n"
             + COMPACT
+            + _language_rule(ctx.language)
             + _feedback(ctx.feedback)
             + f"# 状況\n{ctx.model_dump_json()}"
         )
@@ -266,6 +268,27 @@ COMPACT = (
     "回答は短くしてください：同じ日の同じ教材・同じ種類の続きのタスクは1つにまとめる。"
     "title は30文字程度まで。reason・strategy・order_reason・focus などの説明は1〜2文。\n"
 )
+
+
+LANGUAGE_NAMES = {
+    "ja": "日本語",
+    "en": "English（英語）",
+    "fr": "Français（フランス語）",
+    "pt": "Português（ポルトガル語）",
+    "zh": "中文（簡体字の中国語）",
+    "ko": "한국어（韓国語）",
+}
+
+
+def _language_rule(language: str) -> str:
+    """AI が書く文章の言語を指定する。指定しないと、入力が日本語でも英語で返ることがある。"""
+    name = LANGUAGE_NAMES.get(language, LANGUAGE_NAMES["ja"])
+    return (
+        f"文章で書く項目はすべて {name} で書いてください"
+        "（order_reason・focus・strategy・reference_basis・dropped の title と reason・advice・タスクの title）。"
+        "日付・id・type・area・topic など、入力にある値はそのまま使い、翻訳しないでください。"
+        "教材名や技術名の固有名詞は原文のままで構いません。\n"
+    )
 
 
 def _feedback(items: list[str]) -> str:

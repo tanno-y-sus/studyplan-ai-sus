@@ -81,6 +81,7 @@ class ScheduleContext(BaseModel):
     materials: list[MaterialInfo]
     daily_hours: dict[dt.date, float] = Field(default_factory=dict)  # 日ごとに学習できる時間
     feedback: list[str] = Field(default_factory=list)  # 作り直し時に伝える問題点
+    language: str = "ja"  # AI が説明文を書く言語（画面で選ばれた言語）
 
     def hours_on(self, d: dt.date) -> float:
         """その日に学習できる時間（時間帯の入力から）。daily_hours がなければ毎日 hours_per_day。"""
@@ -155,6 +156,7 @@ class RescheduleContext(BaseModel):
     deadlines: list[Deadline] = Field(default_factory=list)
     daily_hours: dict[dt.date, float] = Field(default_factory=dict)  # 日ごとに学習できる時間
     feedback: list[str] = Field(default_factory=list)
+    language: str = "ja"  # AI が説明文を書く言語（画面で選ばれた言語）
 
     def hours_on(self, d: dt.date) -> float:
         """その日に学習できる時間（時間帯の入力から）。daily_hours がなければ毎日 hours_per_day。"""
