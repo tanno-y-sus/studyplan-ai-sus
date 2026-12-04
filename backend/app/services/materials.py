@@ -9,6 +9,7 @@ from app.ai.base import AIProvider
 from app.config import Settings, settings
 from app.models import Material, MaterialSection, Topic
 from app.search.router import search_materials, uses_demo_search
+from app.services.reference_time import quarter_hours
 
 
 def check_url(url: str | None, cfg: Settings = settings) -> str:
@@ -90,7 +91,9 @@ def materials_for_topic(
             source=c.source,
             status="ai_pending",
             supplementary=c.type == "video",
-            reference_hours=choice.reference_hours or sum(s.est_hours for s in choice.sections),
+            reference_hours=quarter_hours(
+                choice.reference_hours or sum(s.est_hours for s in choice.sections)
+            ),
             reference_basis=choice.reference_basis or "AI推定",
             url_check=check_url(c.url),
         )
@@ -112,7 +115,7 @@ def materials_for_topic(
         type="exercise",
         source="ai",
         status="ai_pending",
-        reference_hours=selection.exercise_hours,
+        reference_hours=quarter_hours(selection.exercise_hours),
         reference_basis="AI推定（課題の手順の数から）",
         url_check="URLなし",
         review_comment=selection.exercise_description,

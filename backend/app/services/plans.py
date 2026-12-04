@@ -11,6 +11,7 @@ from app.config import settings
 from app.models import Material, Plan, PlanAINote, PlanMaterial, PlanTopic, Task, User
 from app.schemas import (
     PURPOSE_LABEL,
+    AIMaterialTime,
     AINoteOut,
     AITask,
     Allocation,
@@ -38,6 +39,7 @@ from app.schemas import (
 from app.services.calendar import count_all_days
 from app.services.materials import materials_for_topic
 from app.services.normalize import resolve_topic
+from app.services.reference_time import quarter_hours
 from app.services.schedule import TOO_LONG_MESSAGE, generate_with_checks, reschedule_with_checks
 from app.services.skills import checklist_for, exam_areas_for, levels_from_checks
 
@@ -62,7 +64,6 @@ def material_info(m: Material, current: int, target: int) -> MaterialInfo:
         SectionInfo(title=s.title, est_hours=s.est_hours, level_from=s.level_from, level_to=s.level_to)
         for s in m.sections
     ]
-    has_basis = m.reference_basis and not m.reference_basis.startswith("AI推定")
     return MaterialInfo(
         material_id=m.id,
         topic=m.topic.name,
@@ -70,10 +71,25 @@ def material_info(m: Material, current: int, target: int) -> MaterialInfo:
         type=m.type,
         url=m.url,
         supplementary=m.supplementary,
-        reference_hours=m.reference_hours if (has_basis or not sections) else None,
+        # 教材の参考時間（S08 でレビューする値）をそのまま使ってもらう。0 のときだけ AI が推定する
+        reference_hours=m.reference_hours or None,
         reference_basis=m.reference_basis or None,
         sections=sections,
     )
+
+
+def material_reference(m: Material, t: AIMaterialTime | None) -> tuple[float, str]:
+    """プランに載せる教材の参考時間。
+
+    S08（AI 提案レビュー）と S05/S06（プラン）で同じ値になるよう、教材に参考時間があればそれを使う。
+    教材に参考時間がない（0）ときだけスケジュール作成の AI の推定を使い、教材にも書き戻す。
+    """
+    if m.reference_hours:
+        return m.reference_hours, m.reference_basis
+    if t and t.reference_hours:
+        m.reference_hours = quarter_hours(t.reference_hours)
+        m.reference_basis = t.reference_basis[:300]
+    return m.reference_hours, m.reference_basis
 
 
 def _purpose_text(purpose: str, note: str | None) -> str:
@@ -187,14 +203,9 @@ def create_plan(db: Session, user: User, data: PlanCreate, ai: AIProvider) -> Pl
     schedule = result.schedule
     times = {t.material_id: t for t in schedule.materials} if schedule else {}
     for i, m in enumerate(materials):
-        t = times.get(m.id)
+        hours, basis = material_reference(m, times.get(m.id))
         plan.plan_materials.append(
-            PlanMaterial(
-                material_id=m.id,
-                order=i,
-                reference_hours=t.reference_hours if t else m.reference_hours,
-                reference_basis=t.reference_basis if t else m.reference_basis,
-            )
+            PlanMaterial(material_id=m.id, order=i, reference_hours=hours, reference_basis=basis)
         )
     plan.ai_note = PlanAINote(
         provider=ai.name,
