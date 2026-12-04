@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.base import AIError, AIProvider, AIUnavailable
 from app.ai.factory import choose_ai
-from app.api.deps import ai_provider, current_user, require_role
+from app.api.deps import ai_provider, current_user, request_lang, require_role
 from app.config import settings
 from app.db import get_db
 from app.models import ApiUsage, Material, Plan, Task, Topic, TopicAlias, TopicArea, User
@@ -175,9 +175,10 @@ def create_plan(
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
     ai: AIProvider = Depends(ai_provider),
+    lang: str = Depends(request_lang),
 ):
     try:
-        plan = plan_service.create_plan(db, user, data, ai)
+        plan = plan_service.create_plan(db, user, data, ai, lang)
     except AIUnavailable:
         db.rollback()  # 途中まで作ったプランは保存しない（503 は main.py でまとめて返す）
         raise
@@ -240,9 +241,10 @@ def reschedule_preview(
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
     ai: AIProvider = Depends(ai_provider),
+    lang: str = Depends(request_lang),
 ):
     plan = _get_plan(db, plan_id, user)
-    preview = plan_service.reschedule_preview(plan, ai, data.today)
+    preview = plan_service.reschedule_preview(plan, ai, data.today, lang)
     db.commit()  # AI の利用回数の記録を残す
     return preview
 
