@@ -48,6 +48,13 @@ def round_half_up(hours: float) -> float:
     return max(0.5, math.ceil(hours * 2 - 1e-9) / 2)
 
 
+def quarter_hours(hours: float | None) -> float:
+    """参考時間を 0.25 時間単位にする（スケジュールと同じ単位。0 や不明は 0）。"""
+    if not hours or hours <= 0:
+        return 0.0
+    return max(0.25, round(hours * 4) / 4)
+
+
 def parse_iso8601_duration(value: str) -> float | None:
     """YouTube の長さ（例：PT1H2M30S）を分に変換する。"""
     m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", value or "")
