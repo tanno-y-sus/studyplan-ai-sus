@@ -15,6 +15,9 @@ from app.models import User
 from app.services.auth import user_for_token
 
 COOKIE_NAME = "studyplan_session"
+LANG_COOKIE = "studyplan_lang"  # フロントの lib/i18n.ts の LANG_COOKIE と同じ
+LANGS = ("ja", "en", "fr", "pt", "zh", "ko")
+DEFAULT_LANG = "ja"
 
 
 def session_token(request: Request) -> str | None:
@@ -39,6 +42,12 @@ def require_role(*roles: str):
         return user
 
     return _check
+
+
+def request_lang(request: Request) -> str:
+    """画面で選ばれた言語（Cookie。ja/en/fr/pt/zh/ko）。不明なら日本語。AI の文章をこの言語で書かせる。"""
+    value = request.cookies.get(LANG_COOKIE, "")
+    return value if value in LANGS else DEFAULT_LANG
 
 
 def ai_provider(db: Session = Depends(get_db)) -> AIProvider:
