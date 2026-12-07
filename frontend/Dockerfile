@@ -14,5 +14,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 COPY --from=build /app/package.json /app/package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/.next ./.next
+# 画像・アニメーション（public/rive/*.riv など）
+COPY --from=build /app/public ./public
 EXPOSE 3000
 CMD ["npx", "next", "start", "-p", "3000"]
