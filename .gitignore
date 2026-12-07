@@ -25,3 +25,4 @@ next-env.d.ts
 
 # Rive の本体（npm run dev / build のときに node_modules からコピーされる）
 frontend/public/rive/rive.wasm
+caddy-root.crt
