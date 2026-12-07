@@ -195,3 +195,27 @@ def test_gemini_exam_areas():
 
     out = GeminiAI("k", "m", client=httpx.Client(transport=httpx.MockTransport(handler))).exam_areas(EXAM)
     assert len(out.areas) == 5 and out.syllabus_url
+
+
+# ---------------------------------------------------------------- 参考時間（S08 と プランで同じ値）
+def _review_hours(client) -> dict[int, tuple[float, str]]:
+    return {
+        m["id"]: (m["reference_hours"], m["reference_basis"])
+        for m in client.get("/api/review/materials", headers=MENTOR).json()
+    }
+
+
+def test_reference_hours_match_review_and_plan(client):
+    # 資格試験（Python 3 エンジニア認定試験の指摘と同じ形）と技術の単元の両方で、
+    # S08 の参考時間とプラン（S05/S06）の参考時間が同じになる
+    body = exam_plan("Kubernetes")
+    r = client.post("/api/plans", json=body, headers=MEMBER)
+    assert r.status_code == 201, r.text
+    plan = r.json()
+    review = _review_hours(client)
+    pending = [m for m in plan["materials"] if m["status"] == "ai_pending"]
+    assert pending
+    for m in pending:
+        assert (m["reference_hours"], m["reference_basis"]) == review[m["id"]], m["title"]
+        assert m["reference_hours"] > 0
+        assert m["reference_hours"] * 4 == int(m["reference_hours"] * 4)  # 0.25 時間単位
