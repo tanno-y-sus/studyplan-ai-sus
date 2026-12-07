@@ -22,3 +22,6 @@ next-env.d.ts
 .DS_Store
 .idea/
 .vscode/
+
+# Rive の本体（npm run dev / build のときに node_modules からコピーされる）
+frontend/public/rive/rive.wasm

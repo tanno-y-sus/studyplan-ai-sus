@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { AuthCard, Field } from "@/components/AuthCard";
-import { Alert, Button } from "@/components/ui";
+import { RiveLoginButton } from "@/components/RiveLoginButton";
+import { Alert } from "@/components/ui";
 import { api, type AuthConfig, type User } from "@/lib/api";
 import { tr } from "@/lib/i18n";
 
@@ -68,9 +69,7 @@ export default function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <Button type="submit" className="h-12 w-full text-[15px]" disabled={busy}>
-          {busy ? tr("ログイン中…") : tr("ログイン")}
-        </Button>
+        <RiveLoginButton label={tr("ログイン")} busyLabel={tr("ログイン中…")} busy={busy} />
       </form>
       <div className="flex flex-col items-center gap-1 text-sm text-slate-600">
         <span>
